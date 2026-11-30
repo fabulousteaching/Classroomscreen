@@ -1,0 +1,1033 @@
+{
+'use strict';
+
+/* ---------- Hilfsfunktionen ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rnd = n => Math.floor(Math.random() * n);
+const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+const uid = () => Math.random().toString(36).slice(2, 10);
+const pad = n => String(n).padStart(2, '0');
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KEY = 'klassenbildschirm.v1';
+const isFile = location.protocol === 'file:';
+
+const P = {
+  todo: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.5 1.5 2.5-3M3.5 12l1.5 1.5 2.5-3M3.5 18l1.5 1.5 2.5-3"/>',
+  timer: '<path d="M6 2h12M6 22h12"/><path d="M7 2v3c0 3.5 5 4.5 5 7s-5 3.5-5 7v3M17 2v3c0 3.5-5 4.5-5 7s5 3.5 5 7v3"/>',
+  stopwatch: '<circle cx="12" cy="14" r="8"/><path d="M12 14v-4M10 2h4M12 2v4M19 7l1.5-1.5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  name: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  groups: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20a6 6 0 0 1 12 0M10 20a6 6 0 0 1 12 0"/>',
+  ampel: '<rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="7" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="17" r="1.6"/>',
+  laut: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/>',
+  symbol: '<path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8a8 8 0 0 0 16 0v-2a2 2 0 0 0-4 0"/>',
+  dice: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/>',
+  text: '<path d="M5 7V4h14v3M12 4v16M9 20h6"/>',
+  draw: '<path d="M15 4l5 5L9 20H4v-5z"/><path d="m13 6 5 5"/>',
+  qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21h.01M17 21h4v-4"/>',
+  bg: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+  yt: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/>',
+  classes: '<path d="M4 19V5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h13M9 8h6"/>',
+  full: '<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  unfull: '<path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/>',
+  hide: '<path d="m6 9 6 6 6-6"/>',
+  show: '<path d="m6 15 6-6 6 6"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  pen: '<path d="M15 4l5 5L9 20H4v-5z"/>',
+  play: '<path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke-width="1.5"/>',
+  pause: '<path d="M8 5v14M16 5v14" stroke-width="3.2"/>',
+  reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  sound: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  mute: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/>',
+  swap: '<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
+  eraser: '<path d="M8 20 3.5 15.5a2 2 0 0 1 0-2.8L13 3.2a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L11 20z"/><path d="M8 20h12M9 9.5l6.5 6.5"/>',
+  color: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
+  shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+  grid: '<path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><rect x="3" y="3" width="18" height="18" rx="2"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'
+};
+const ic = n => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
+
+function editable(el) {
+  try { el.contentEditable = 'plaintext-only'; } catch (e) { /* älterer Browser */ }
+  if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
+  el.spellcheck = false;
+}
+document.addEventListener('paste', e => {
+  const t = e.target.closest && e.target.closest('[contenteditable="true"]');
+  if (!t) return;
+  e.preventDefault();
+  document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+});
+
+/* ---------- Ton ---------- */
+let AC = null;
+function audio() {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  } catch (e) { return null; }
+}
+function gong() {
+  const a = audio(); if (!a) return;
+  const t0 = a.currentTime + .05;
+  [[0, 784], [.5, 659], [1, 523]].forEach(([dt, f]) => {
+    [[1, .32], [2.01, .07], [3.02, .03]].forEach(([m, v]) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'sine'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(.0001, t0 + dt);
+      g.gain.exponentialRampToValueAtTime(v, t0 + dt + .015);
+      g.gain.exponentialRampToValueAtTime(.0001, t0 + dt + 2.2);
+      o.connect(g).connect(a.destination);
+      o.start(t0 + dt); o.stop(t0 + dt + 2.3);
+    });
+  });
+}
+
+/* ---------- Zeit ---------- */
+const fmtT = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${pad(m)}:${pad(x)}` : `${pad(m)}:${pad(x)}`; };
+function parseT(str) {
+  str = String(str).trim().replace(',', '.');
+  if (!str) return null;
+  if (/^\d+(\.\d+)?$/.test(str)) return Math.round(parseFloat(str) * 60);
+  const p = str.split(':').map(x => x.trim());
+  if (p.length > 3 || p.some(x => !/^\d+$/.test(x))) return null;
+  const n = p.map(Number);
+  return p.length === 2 ? n[0] * 60 + n[1] : n[0] * 3600 + n[1] * 60 + n[2];
+}
+const ticks = new Set();
+setInterval(() => ticks.forEach(f => { try { f(); } catch (e) { console.error(e); } }), 100);
+
+/* ---------- Arbeitssymbole ---------- */
+const person = (cx, s = 1, base = 80) => `<circle cx="${cx}" cy="${base - 40 * s}" r="${10 * s}"/><path d="M${cx - 17 * s} ${base}v${-8 * s}a${17 * s} ${17 * s} 0 0 1 ${34 * s} 0v${8 * s}z"/>`;
+const SYM = [
+  { k: 'einzel', l: 'Einzelarbeit', c: '#1f4fd6', g: person(50, 1.1, 82) },
+  { k: 'partner', l: 'Partnerarbeit', c: '#1f8f55', g: person(33, .95, 80) + person(67, .95, 80) },
+  { k: 'gruppe', l: 'Gruppenarbeit', c: '#e07a10', g: `<g opacity=".7">${person(50, .8, 70)}</g>` + person(28, .85, 82) + person(72, .85, 82) },
+  { k: 'still', l: 'Leise arbeiten', c: '#e0352b', g: '<path d="M20 40h12l16-14v48L32 60H20z"/><path d="M60 38l20 24M80 38 60 62" stroke="#fff" stroke-width="7" stroke-linecap="round"/>' },
+  { k: 'fluestern', l: 'Flüstern', c: '#0e8fa3', g: '<path d="M24 40h12l16-14v48L36 60H24z"/><path d="M62 41a12 12 0 0 1 0 18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>' },
+  { k: 'melden', l: 'Melden', c: '#c2378a', g: person(44, 1, 82) + '<path d="M57 58 64 27" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="65" cy="22" r="6.5"/>' },
+  { k: 'augen', l: 'Augen nach vorne', c: '#39424f', g: '<path d="M12 50q38-36 76 0q-38 36-76 0z"/><circle cx="50" cy="50" r="13" fill="#39424f"/><circle cx="50" cy="50" r="5"/>' },
+  { k: 'pause', l: 'Pause', c: '#66768a', g: '<rect x="33" y="30" width="12" height="40" rx="4"/><rect x="55" y="30" width="12" height="40" rx="4"/>' }
+];
+const symSvg = s => `<svg viewBox="0 0 100 100" fill="#fff" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="${s.c}"/>${s.g}</svg>`;
+
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const GC = ['#1f4fd6', '#e0352b', '#1f8f55', '#e07a10', '#0e8fa3', '#c2378a', '#6b7d1f', '#7a4fd6', '#a4572a', '#39424f'];
+const NOTE = { gelb: '#fff1a6', weiss: '#ffffff', blau: '#d9ebff', rosa: '#ffdbe4', gruen: '#dcf3d3' };
+
+/* ---------- QR-Bibliothek (liegt in lib/) ---------- */
+let qrP = null;
+const loadQR = () => qrP || (qrP = new Promise((res, rej) => {
+  if (window.qrcode) return res(window.qrcode);
+  const s = document.createElement('script');
+  s.src = 'lib/qrcode.js';
+  s.onload = () => window.qrcode ? res(window.qrcode) : rej(new Error('qr'));
+  s.onerror = () => { qrP = null; rej(new Error('qr')); };
+  document.head.append(s);
+}));
+
+/* ---------- Werkzeuge ---------- */
+const T = {
+  todo: {
+    title: 'Aufgaben', dock: 'Aufgaben', w: 440, h: 420, min: [240, 200],
+    init: () => ({ title: 'Aufgaben', items: [], input: true }),
+    mount(o) {
+      const d = o.w.d;
+      const pb = o.act('pen', 'Eingabezeile ein- oder ausblenden', () => { d.input = !d.input; save(); form.hidden = !d.input; pb.classList.toggle('on', d.input); if (d.input) inp.focus(); });
+      pb.classList.toggle('on', d.input);
+      o.body.innerHTML = `<div class="td"><h3 class="tdh"></h3><ol class="tdl"></ol>
+        <form class="tda"${d.input ? '' : ' hidden'}><input class="in" id="ti-${o.w.id}" placeholder="Neue Aufgabe eintippen …" aria-label="Neue Aufgabe" autocomplete="off"><button class="btn sq" aria-label="Aufgabe hinzufügen">${ic('plus')}</button></form>
+        <div class="tdf"><span class="tdp"></span><button class="lnk" type="button" data-a="clean">Erledigte entfernen</button></div></div>`;
+      const h = $('.tdh', o.body), list = $('.tdl', o.body), form = $('.tda', o.body), inp = $('input', form), prog = $('.tdp', o.body), clean = $('[data-a=clean]', o.body);
+      editable(h); h.textContent = d.title;
+      h.addEventListener('input', () => { d.title = h.textContent; save(); });
+      h.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); h.blur(); } });
+      const draw = () => {
+        list.innerHTML = d.items.map((it, i) => `<li class="${it.done ? 'done' : ''}" data-i="${i}"><button class="chk" type="button" data-a="tog" aria-label="${it.done ? 'Wieder offen' : 'Erledigt'}"><span>${i + 1}</span>${ic('check')}</button><span class="tdt"></span><span class="tdo"><button class="mb" type="button" data-a="up" aria-label="Nach oben">${ic('up')}</button><button class="mb" type="button" data-a="down" aria-label="Nach unten">${ic('down')}</button><button class="mb" type="button" data-a="del" aria-label="Löschen">${ic('trash')}</button></span></li>`).join('')
+          || '<li class="tde">Noch keine Aufgaben. Schreib unten die erste hinein.</li>';
+        $$('.tdt', list).forEach((s, i) => { editable(s); s.textContent = d.items[i].t; });
+        const n = d.items.filter(i => i.done).length;
+        prog.textContent = d.items.length ? `${n} von ${d.items.length} erledigt` : '';
+        clean.hidden = !n;
+      };
+      list.addEventListener('click', e => {
+        const b = e.target.closest('button[data-a]'); if (!b) return;
+        const i = +b.closest('li').dataset.i, a = b.dataset.a, it = d.items;
+        if (a === 'tog') it[i].done = !it[i].done;
+        if (a === 'del') it.splice(i, 1);
+        if (a === 'up' && i > 0) [it[i - 1], it[i]] = [it[i], it[i - 1]];
+        if (a === 'down' && i < it.length - 1) [it[i + 1], it[i]] = [it[i], it[i + 1]];
+        save(); draw();
+      });
+      list.addEventListener('input', e => { const s = e.target.closest('.tdt'); if (s) { d.items[+s.closest('li').dataset.i].t = s.textContent; save(); } });
+      list.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.tdt')) { e.preventDefault(); e.target.blur(); } });
+      list.addEventListener('focusout', e => { const s = e.target.closest('.tdt'); if (s && !s.textContent.trim()) { d.items.splice(+s.closest('li').dataset.i, 1); save(); draw(); } });
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const t = inp.value.trim(); if (!t) return;
+        d.items.push({ t, done: false }); inp.value = ''; save(); draw();
+        list.lastElementChild && list.lastElementChild.scrollIntoView({ block: 'nearest' });
+      });
+      clean.onclick = () => { d.items = d.items.filter(i => !i.done); save(); draw(); };
+      draw();
+    }
+  },
+
+  timer: {
+    title: 'Timer', dock: 'Timer', w: 360, h: 290, min: [220, 160],
+    init: () => ({ dur: 300, left: 300, run: false, end: 0, sound: true }),
+    mount(o) {
+      const d = o.w.d;
+      const sb = o.act(d.sound ? 'sound' : 'mute', 'Gong am Ende ein- oder ausschalten', () => { d.sound = !d.sound; save(); sb.innerHTML = ic(d.sound ? 'sound' : 'mute'); toast(d.sound ? 'Gong am Ende ist an.' : 'Gong am Ende ist aus.'); });
+      o.body.innerHTML = `<div class="tm"><button class="tmd" type="button" title="Klicken, um die Zeit einzutippen"></button><div class="bar"><i></i></div>
+        <div class="row"><button class="btn" type="button" data-a="go"></button><button class="btn g sq" type="button" data-a="reset" aria-label="Zurücksetzen" title="Zurücksetzen">${ic('reset')}</button><button class="btn g" type="button" data-a="m" title="Eine Minute weniger">−1</button><button class="btn g" type="button" data-a="p" title="Eine Minute mehr">+1</button></div>
+        <div class="row tmp">${[1, 2, 3, 5, 10, 15, 20].map(m => `<button class="chip" type="button" data-m="${m}">${m} min</button>`).join('')}</div></div>`;
+      const disp = $('.tmd', o.body), bar = $('.bar i', o.body), go = $('[data-a=go]', o.body);
+      let lbl = '';
+      const rem = () => d.run ? Math.max(0, (d.end - Date.now()) / 1000) : d.left;
+      const upd = () => {
+        if (d.run && Date.now() >= d.end) {
+          d.run = false; d.left = 0; save();
+          if (d.sound) gong();
+          o.el.classList.add('alarm'); setTimeout(() => o.el.classList.remove('alarm'), 6000);
+        }
+        const r = rem(), txt = fmtT(Math.ceil(r - 0.001));
+        if (disp.textContent !== txt) { disp.textContent = txt; disp.style.setProperty('--n', Math.max(5, txt.length)); }
+        disp.classList.toggle('end', !d.run && d.left === 0 && d.dur > 0);
+        disp.classList.toggle('low', d.run && r <= Math.min(60, d.dur * .1));
+        bar.style.width = (d.dur ? r / d.dur * 100 : 0) + '%';
+        const l = d.run ? 'pause' : d.left > 0 && d.left < d.dur ? 'weiter' : 'start';
+        if (l !== lbl) { lbl = l; go.innerHTML = d.run ? ic('pause') + 'Pause' : ic('play') + (l === 'weiter' ? 'Weiter' : 'Start'); }
+      };
+      const stopAlarm = () => o.el.classList.remove('alarm');
+      o.body.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b || b === disp) return;
+        stopAlarm();
+        const a = b.dataset.a, m = +b.dataset.m;
+        if (a === 'go') {
+          if (d.run) { d.left = rem(); d.run = false; }
+          else { if (d.left <= 0) d.left = d.dur; if (d.left <= 0) return; audio(); d.end = Date.now() + d.left * 1000; d.run = true; }
+        }
+        if (a === 'reset') { d.run = false; d.left = d.dur; }
+        if (a === 'm' || a === 'p') {
+          const dx = a === 'p' ? 60 : -60;
+          if (d.run) { d.end = Math.max(Date.now() + 1000, d.end + dx * 1000); d.dur = Math.max(d.dur + dx, rem()); }
+          else { d.left = clamp(Math.round(d.left) + dx, 0, 359999); d.dur = d.left; }
+        }
+        if (m) { d.run = false; d.dur = d.left = m * 60; }
+        save(); upd();
+      });
+      disp.addEventListener('click', () => {
+        if (d.run) return;
+        stopAlarm();
+        const inp = document.createElement('input');
+        inp.className = 'tmi'; inp.value = fmtT(d.left || d.dur); inp.setAttribute('aria-label', 'Zeit, z. B. 5 oder 2:30');
+        disp.hidden = true; disp.after(inp); inp.focus(); inp.select();
+        let done = false;
+        const fin = ok => {
+          if (done) return; done = true;
+          const s = ok ? parseT(inp.value) : null;
+          if (ok && s === null) toast('Bitte so eingeben: 5 (Minuten), 2:30 oder 1:00:00.');
+          if (s !== null && s > 0) { d.dur = d.left = Math.min(s, 359999); save(); }
+          inp.remove(); disp.hidden = false; upd();
+        };
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') fin(true); if (e.key === 'Escape') fin(false); });
+        inp.addEventListener('blur', () => fin(true));
+      });
+      o.tick(upd);
+    }
+  },
+
+  stopwatch: {
+    title: 'Stoppuhr', dock: 'Stoppuhr', w: 340, h: 220, min: [220, 150],
+    init: () => ({ run: false, start: 0, acc: 0 }),
+    mount(o) {
+      const d = o.w.d;
+      o.body.innerHTML = `<div class="tm sw"><div class="tmd" role="timer"></div><div class="row"><button class="btn" type="button" data-a="go"></button><button class="btn g" type="button" data-a="reset">${ic('reset')}Zurück</button></div></div>`;
+      const disp = $('.tmd', o.body), go = $('[data-a=go]', o.body);
+      let lbl = '';
+      const el = () => d.acc + (d.run ? Date.now() - d.start : 0);
+      const upd = () => {
+        const ms = el(), s = Math.floor(ms / 1000), h = Math.floor(s / 3600);
+        const main = h ? `${h}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}` : `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+        const html = `<span>${main}<small>,${Math.floor(ms % 1000 / 100)}</small></span>`;
+        if (disp.innerHTML !== html) { disp.innerHTML = html; disp.style.setProperty('--n', main.length + 1); }
+        const l = d.run ? 'stop' : 'start';
+        if (l !== lbl) { lbl = l; go.innerHTML = d.run ? ic('pause') + 'Stopp' : ic('play') + 'Start'; }
+      };
+      o.body.addEventListener('click', e => {
+        const b = e.target.closest('button[data-a]'); if (!b) return;
+        if (b.dataset.a === 'go') { if (d.run) { d.acc = el(); d.run = false; } else { d.start = Date.now(); d.run = true; } }
+        else { d.run = false; d.acc = 0; }
+        save(); upd();
+      });
+      o.tick(upd);
+    }
+  },
+
+  clock: {
+    title: 'Uhr', dock: 'Uhr', w: 330, h: 200, min: [200, 120],
+    init: () => ({ mode: 'digital' }),
+    mount(o) {
+      const d = o.w.d;
+      o.act('swap', 'Zwischen Digital- und Zeigeruhr wechseln', () => { d.mode = d.mode === 'analog' ? 'digital' : 'analog'; if (d.mode === 'analog' && o.w.h < 300) { o.w.h = Math.max(o.w.h, 320); fit(o.w); place(o); } save(); o.re(); });
+      const df = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      if (d.mode === 'analog') {
+        let t = '', n = '';
+        for (let i = 0; i < 60; i++) {
+          const a = i * Math.PI / 30, big = i % 5 === 0, r1 = big ? 82 : 88;
+          t += `<line x1="${(100 + r1 * Math.sin(a)).toFixed(2)}" y1="${(100 - r1 * Math.cos(a)).toFixed(2)}" x2="${(100 + 93 * Math.sin(a)).toFixed(2)}" y2="${(100 - 93 * Math.cos(a)).toFixed(2)}" stroke-width="${big ? 3.5 : 1.4}"/>`;
+        }
+        for (let h = 1; h <= 12; h++) { const a = h * Math.PI / 6; n += `<text x="${(100 + 69 * Math.sin(a)).toFixed(2)}" y="${(100 - 69 * Math.cos(a)).toFixed(2)}">${h}</text>`; }
+        o.body.innerHTML = `<div class="ck"><svg class="ana" viewBox="0 0 200 200" role="img" aria-label="Zeigeruhr"><circle cx="100" cy="100" r="97" class="af"/><g class="at">${t}</g><g class="an">${n}</g><line class="hh" x1="100" y1="112" x2="100" y2="54"/><line class="mh" x1="100" y1="116" x2="100" y2="24"/><line class="sh" x1="100" y1="124" x2="100" y2="18"/><circle cx="100" cy="100" r="5.5" class="ac"/></svg><div class="ckd"></div></div>`;
+        const hh = $('.hh', o.body), mh = $('.mh', o.body), sh = $('.sh', o.body), dd = $('.ckd', o.body);
+        let last = -1;
+        o.tick(() => {
+          const now = new Date(), s = now.getSeconds(); if (s === last) return; last = s;
+          const m = now.getMinutes(), h = now.getHours() % 12;
+          hh.setAttribute('transform', `rotate(${(h + m / 60) * 30} 100 100)`);
+          mh.setAttribute('transform', `rotate(${(m + s / 60) * 6} 100 100)`);
+          sh.setAttribute('transform', `rotate(${s * 6} 100 100)`);
+          dd.textContent = df.format(now);
+        });
+      } else {
+        o.body.innerHTML = '<div class="ck"><div class="ckt" role="timer"></div><div class="ckd"></div></div>';
+        const tt = $('.ckt', o.body), dd = $('.ckd', o.body);
+        let last = -1;
+        o.tick(() => {
+          const now = new Date(), s = now.getSeconds(); if (s === last) return; last = s;
+          tt.innerHTML = `${pad(now.getHours())}:${pad(now.getMinutes())}<small>:${pad(s)}</small>`;
+          dd.textContent = df.format(now);
+        });
+      }
+    }
+  },
+
+  name: {
+    title: 'Zufallsname', dock: 'Zufall', w: 380, h: 300, min: [220, 160],
+    init: () => ({ cls: S.classes[0] && S.classes[0].id, noRep: true, pool: null, cur: '' }),
+    mount(o) {
+      const d = o.w.d;
+      o.act('classes', 'Klassenlisten bearbeiten', () => openClasses(d.cls));
+      o.body.innerHTML = `<div class="nm"><div class="nmn" aria-live="polite"></div>
+        <div class="row"><button class="btn" type="button" data-a="pick">${ic('shuffle')}Name ziehen</button></div>
+        <div class="row nmo"><select class="in sel" id="ns-${o.w.id}" aria-label="Klasse">${classOpts(d.cls)}</select><label class="cb"><input type="checkbox" id="nr-${o.w.id}"${d.noRep ? ' checked' : ''}>Ohne Wiederholung</label></div>
+        <div class="nms"></div></div>`;
+      const out = $('.nmn', o.body), btn = $('[data-a=pick]', o.body), sel = $('select', o.body), cb = $('input[type=checkbox]', o.body), st = $('.nms', o.body);
+      const names = () => (S.classes.find(c => c.id === d.cls) || S.classes[0] || { names: [] }).names;
+      const left = () => { const all = names(); return (d.pool || all).filter(n => all.includes(n)); };
+      const show = (txt, ph) => { out.textContent = txt; out.classList.toggle('ph', !!ph); };
+      const status = () => {
+        const all = names();
+        if (!all.length) { st.innerHTML = '<button class="lnk" type="button" data-a="edit">Namen eintragen</button>'; return; }
+        st.innerHTML = d.noRep ? `<span>Noch ${left().length} von ${all.length}</span><button class="lnk" type="button" data-a="new">Neue Runde</button>` : `<span>${all.length} Namen</span>`;
+      };
+      if (d.cur) show(d.cur); else show(names().length ? 'Wer ist dran?' : 'Noch keine Namen', true);
+      status();
+      let rolling = false;
+      const pick = () => {
+        const all = names();
+        if (!all.length) { openClasses(d.cls); return; }
+        let pool = d.noRep ? left() : all, again = false;
+        if (!pool.length) { pool = [...all]; again = true; }
+        const name = pool[rnd(pool.length)];
+        if (d.noRep) { const i = pool.indexOf(name); d.pool = pool.filter((_, j) => j !== i); }
+        d.cur = name; save();
+        const finish = () => { rolling = false; out.classList.remove('rolling'); show(name); out.classList.remove('pop'); void out.offsetWidth; out.classList.add('pop'); status(); if (again) toast('Alle waren dran. Eine neue Runde beginnt.'); };
+        if (reduced || all.length < 2) return finish();
+        rolling = true; out.classList.add('rolling'); out.classList.remove('ph');
+        let k = 0; const steps = 14;
+        const step = () => {
+          if (!out.isConnected) return;
+          if (k++ >= steps) return finish();
+          out.textContent = all[rnd(all.length)];
+          setTimeout(step, 35 + k * k * .8);
+        };
+        step();
+      };
+      o.body.addEventListener('click', e => {
+        const b = e.target.closest('button[data-a]'); if (!b) return;
+        if (b.dataset.a === 'pick' && !rolling) pick();
+        if (b.dataset.a === 'new') { d.pool = null; d.cur = ''; save(); show('Wer ist dran?', true); status(); }
+        if (b.dataset.a === 'edit') openClasses(d.cls);
+      });
+      sel.onchange = () => { d.cls = sel.value; d.pool = null; d.cur = ''; save(); o.re(); };
+      cb.onchange = () => { d.noRep = cb.checked; d.pool = null; save(); status(); };
+    }
+  },
+
+  groups: {
+    title: 'Gruppen', dock: 'Gruppen', w: 560, h: 400, min: [300, 220],
+    init: () => ({ cls: S.classes[0] && S.classes[0].id, by: 'size', n: 4, groups: [] }),
+    mount(o) {
+      const d = o.w.d;
+      o.act('classes', 'Klassenlisten bearbeiten', () => openClasses(d.cls));
+      o.body.innerHTML = `<div class="gr"><div class="row grc">
+          <select class="in sel" id="gs-${o.w.id}" aria-label="Klasse">${classOpts(d.cls)}</select>
+          <div class="seg" role="group" aria-label="Aufteilen nach"><button type="button" data-by="size">Pro Gruppe</button><button type="button" data-by="count">Anzahl Gruppen</button></div>
+          <div class="stp"><button type="button" data-a="-" aria-label="Weniger">−</button><output></output><button type="button" data-a="+" aria-label="Mehr">+</button></div>
+          <button class="btn" type="button" data-a="make">${ic('shuffle')}Bilden</button></div>
+        <div class="grg" aria-live="polite"></div></div>`;
+      const sel = $('select', o.body), outN = $('output', o.body), grid = $('.grg', o.body);
+      const names = () => (S.classes.find(c => c.id === d.cls) || S.classes[0] || { names: [] }).names;
+      const ui = () => {
+        outN.textContent = d.n;
+        $$('.seg button', o.body).forEach(b => b.classList.toggle('on', b.dataset.by === d.by));
+      };
+      const draw = () => {
+        grid.innerHTML = d.groups.length
+          ? d.groups.map((g, i) => `<div class="gc" style="--gc:${GC[i % GC.length]}"><h4>Gruppe ${i + 1}</h4><ul>${g.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`).join('')
+          : `<p class="gre">${names().length ? `${names().length} Namen in der Liste. Wähle oben die Größe und tippe auf „Bilden“.` : 'Diese Klasse hat noch keine Namen. Trag sie über das Buch-Symbol oben rechts ein.'}</p>`;
+      };
+      const make = () => {
+        const all = shuffle(names()); if (!all.length) { openClasses(d.cls); return; }
+        const k = d.by === 'count' ? Math.min(d.n, all.length) : Math.max(1, Math.ceil(all.length / d.n));
+        const g = Array.from({ length: k }, () => []);
+        all.forEach((n, i) => g[i % k].push(n));
+        d.groups = g; save(); draw();
+      };
+      o.body.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.by) { d.by = b.dataset.by; save(); ui(); }
+        if (b.dataset.a === '-') { d.n = Math.max(2, d.n - 1); save(); ui(); }
+        if (b.dataset.a === '+') { d.n = Math.min(30, d.n + 1); save(); ui(); }
+        if (b.dataset.a === 'make') make();
+      });
+      sel.onchange = () => { d.cls = sel.value; d.groups = []; save(); draw(); };
+      ui(); draw();
+    }
+  },
+
+  ampel: {
+    title: 'Ampel', dock: 'Ampel', w: 170, h: 380, min: [130, 180],
+    init: () => ({ on: 'green' }),
+    mount(o) {
+      const d = o.w.d;
+      const L = [['red', 'Rot', '#ff3b30', '#4a2523'], ['yellow', 'Gelb', '#ffc400', '#4a3d1c'], ['green', 'Grün', '#2fd16f', '#1d3d2a']];
+      o.body.innerHTML = `<div class="am"><div class="amh" role="group" aria-label="Ampel">${L.map(([k, l, c, off]) => `<button type="button" data-c="${k}" aria-label="${l}" style="--c:${c};--off:${off}"></button>`).join('')}</div></div>`;
+      const upd = () => $$('.amh button', o.body).forEach(b => { b.classList.toggle('on', b.dataset.c === d.on); b.setAttribute('aria-pressed', b.dataset.c === d.on); });
+      o.body.addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; d.on = d.on === b.dataset.c ? null : b.dataset.c; save(); upd(); });
+      upd();
+    }
+  },
+
+  laut: {
+    title: 'Lautstärke', dock: 'Lärm', w: 360, h: 360, min: [230, 200],
+    init: () => ({ thr: 60, sens: 50, cnt: 0 }),
+    mount(o) {
+      const d = o.w.d;
+      o.body.innerHTML = `<div class="ls"><div class="lsv"><svg class="face" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" class="fc"/><circle cx="35" cy="40" r="5.5" class="fe"/><circle cx="65" cy="40" r="5.5" class="fe"/><path class="fm" d="M30 66Q50 66 70 66"/></svg>
+          <div class="lsb" aria-hidden="true"><i></i><b></b></div></div>
+        <p class="lst" aria-live="polite">Mikrofon ist aus.</p>
+        <div class="row"><button class="btn" type="button" data-a="mic"></button><button class="chip" type="button" data-a="cnt" title="Zähler auf null setzen"></button></div>
+        <div class="lso"><label class="rg" for="lt-${o.w.id}">Grenze<input type="range" id="lt-${o.w.id}" min="15" max="95" value="${d.thr}"></label><label class="rg" for="le-${o.w.id}">Empfindlichkeit<input type="range" id="le-${o.w.id}" min="0" max="100" value="${d.sens}"></label></div></div>`;
+      const bar = $('.lsb i', o.body), thrB = $('.lsb b', o.body), txt = $('.lst', o.body), btn = $('[data-a=mic]', o.body), cnt = $('[data-a=cnt]', o.body), mouth = $('.fm', o.body);
+      const [rT, rS] = $$('input[type=range]', o.body);
+      let stream = null, raf = 0, lv = 0, over = 0, last = 0, busy = false, z = -1;
+      const showThr = () => { thrB.style.bottom = d.thr + '%'; };
+      const showCnt = () => { cnt.textContent = `Zu laut: ${d.cnt}×`; };
+      const showBtn = () => { btn.innerHTML = stream ? ic('x') + 'Messung stoppen' : ic('laut') + 'Messung starten'; };
+      const paint = v => {
+        bar.style.height = v + '%';
+        const k = 14 - 26 * clamp(v / d.thr, 0, 1);
+        mouth.setAttribute('d', `M30 66Q50 ${(66 + k).toFixed(1)} 70 66`);
+        const nz = v >= d.thr ? 2 : v >= d.thr * .7 ? 1 : 0;
+        if (nz !== z) { z = nz; o.el.dataset.lv = z; txt.textContent = ['Schön leise, super!', 'Etwas leiser, bitte.', 'Zu laut!'][z]; }
+      };
+      const stop = () => {
+        cancelAnimationFrame(raf);
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        stream = null; lv = 0; z = -1; delete o.el.dataset.lv;
+        bar.style.height = '0%'; mouth.setAttribute('d', 'M30 66Q50 66 70 66'); txt.textContent = 'Mikrofon ist aus.'; showBtn();
+      };
+      const start = async () => {
+        if (busy) return; busy = true;
+        try {
+          const ac = audio();
+          if (!ac || !navigator.mediaDevices) throw new Error('nomic');
+          stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+          if (!o.el.isConnected) { stream.getTracks().forEach(t => t.stop()); return; }
+          const an = ac.createAnalyser(); an.fftSize = 1024;
+          ac.createMediaStreamSource(stream).connect(an);
+          const buf = new Float32Array(an.fftSize);
+          const loop = () => {
+            an.getFloatTimeDomainData(buf);
+            let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+            const db = 20 * Math.log10(Math.sqrt(s / buf.length) + 1e-9);
+            const v = clamp((db + 62 + (d.sens - 50) * .3) / 52 * 100, 0, 100);
+            lv += (v - lv) * (v > lv ? .3 : .06);
+            paint(lv);
+            const now = performance.now();
+            if (lv >= d.thr) { if (!over) over = now; if (now - over > 600 && now - last > 3000) { d.cnt++; last = now; showCnt(); save(); } }
+            else over = 0;
+            raf = requestAnimationFrame(loop);
+          };
+          loop(); showBtn();
+        } catch (e) {
+          stream = null;
+          txt.textContent = isFile ? 'Kein Mikrofon: Öffne die Seite über ihre Webadresse.' : 'Kein Zugriff aufs Mikrofon. Bitte in der Adressleiste erlauben.';
+        } finally { busy = false; }
+      };
+      btn.onclick = () => stream ? stop() : start();
+      cnt.onclick = () => { d.cnt = 0; save(); showCnt(); };
+      rT.oninput = () => { d.thr = +rT.value; showThr(); z = -1; save(); };
+      rS.oninput = () => { d.sens = +rS.value; save(); };
+      showThr(); showCnt(); showBtn();
+      o.cleanups.push(stop);
+    }
+  },
+
+  symbol: {
+    title: 'Arbeitsform', dock: 'Symbole', w: 260, h: 300, min: [160, 170],
+    init: () => ({ k: 'partner', pick: false }),
+    mount(o) {
+      const d = o.w.d;
+      const pb = o.act('sliders', 'Symbol auswählen', () => { d.pick = !d.pick; save(); o.re(); });
+      pb.classList.toggle('on', d.pick);
+      const s = SYM.find(x => x.k === d.k) || SYM[0];
+      if (d.pick) {
+        o.body.innerHTML = `<div class="syg">${SYM.map(x => `<button type="button" data-k="${x.k}" class="${x.k === s.k ? 'on' : ''}">${symSvg(x)}${esc(x.l)}</button>`).join('')}</div>`;
+        o.body.addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; d.k = b.dataset.k; d.pick = false; save(); o.re(); });
+      } else {
+        o.body.innerHTML = `<button class="sy" type="button" title="Klicken, um das Symbol zu wechseln">${symSvg(s)}<span class="syl">${esc(s.l)}</span></button>`;
+        $('.sy', o.body).onclick = () => { d.pick = true; save(); o.re(); };
+      }
+    }
+  },
+
+  dice: {
+    title: 'Würfel', dock: 'Würfel', w: 360, h: 260, min: [220, 170],
+    init: () => ({ n: 2, v: [3, 5] }),
+    mount(o) {
+      const d = o.w.d;
+      o.body.innerHTML = `<div class="tm"><div class="dc2"></div><div class="row"><div class="stp"><button type="button" data-a="-" aria-label="Ein Würfel weniger">−</button><output></output><button type="button" data-a="+" aria-label="Ein Würfel mehr">+</button></div><button class="btn" type="button" data-a="roll">${ic('dice')}Würfeln</button><span class="dsum"></span></div></div>`;
+      const box = $('.dc2', o.body), out = $('output', o.body), sum = $('.dsum', o.body);
+      const face = v => Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[v].includes(i) ? 'p' : ''}"></i>`).join('');
+      const draw = (roll) => {
+        const n = d.n, cols = n <= 3 ? n : Math.ceil(n / 2), rows = n <= 3 ? 1 : 2;
+        box.style.setProperty('--s', `min(${Math.floor(84 / cols) - 4}cqw, ${Math.floor(62 / rows) - (rows - 1) * 4}cqh)`);
+        box.innerHTML = d.v.slice(0, n).map(v => `<div class="die${roll ? ' roll' : ''}" role="img" aria-label="${v}">${face(v)}</div>`).join('');
+        out.textContent = n;
+        sum.innerHTML = n > 1 ? `Summe <b>${d.v.slice(0, n).reduce((a, b) => a + b, 0)}</b>` : '';
+      };
+      let rolling = false;
+      o.body.addEventListener('click', e => {
+        const b = e.target.closest('button[data-a]'); if (!b) return;
+        const a = b.dataset.a;
+        if (a === '-' || a === '+') {
+          d.n = clamp(d.n + (a === '+' ? 1 : -1), 1, 6);
+          while (d.v.length < d.n) d.v.push(1 + rnd(6));
+          save(); draw(false);
+        }
+        if (a === 'roll' && !rolling) {
+          d.v = Array.from({ length: d.n }, () => 1 + rnd(6)); save();
+          if (reduced) return draw(true);
+          rolling = true; draw(true);
+          let k = 0;
+          const spin = () => {
+            const dies = $$('.die', box);
+            if (k++ < 6) { dies.forEach(el => { el.innerHTML = face(1 + rnd(6)); }); setTimeout(spin, 70); }
+            else { dies.forEach((el, i) => { el.innerHTML = face(d.v[i]); }); rolling = false; draw(false); }
+          };
+          spin();
+        }
+      });
+      draw(false);
+    }
+  },
+
+  text: {
+    title: 'Notiz', dock: 'Text', w: 360, h: 230, min: [180, 120],
+    init: () => ({ t: '', c: 'gelb' }),
+    mount(o) {
+      const d = o.w.d, keys = Object.keys(NOTE);
+      const paint = () => { o.el.style.background = NOTE[d.c] || NOTE.gelb; };
+      o.act('color', 'Farbe des Zettels wechseln', () => { d.c = keys[(keys.indexOf(d.c) + 1) % keys.length]; save(); paint(); });
+      o.body.innerHTML = '<div class="txw"><div class="tx" aria-label="Notiztext"></div></div>';
+      const box = $('.txw', o.body), tx = $('.tx', o.body);
+      editable(tx); tx.textContent = d.t;
+      const fitText = () => {
+        const H = box.clientHeight, W = box.clientWidth; if (!H || !W) return;
+        let lo = 14, hi = 150;
+        while (hi - lo > 1) {
+          const mid = (lo + hi) >> 1; tx.style.fontSize = mid + 'px';
+          if (tx.offsetHeight <= H && tx.scrollWidth <= W + 1) lo = mid; else hi = mid;
+        }
+        tx.style.fontSize = lo + 'px';
+      };
+      tx.addEventListener('input', () => { d.t = tx.innerText.replace(/\n$/, ''); if (!tx.textContent) tx.innerHTML = ''; save(); fitText(); });
+      const ro = new ResizeObserver(fitText); ro.observe(box);
+      o.cleanups.push(() => ro.disconnect(), () => { o.el.style.background = ''; });
+      paint();
+      if (document.fonts) document.fonts.ready.then(fitText);
+    }
+  },
+
+  draw: {
+    title: 'Zeichnen', dock: 'Zeichnen', w: 560, h: 420, min: [300, 240],
+    init: () => ({ st: [], c: '#1b1f24', s: 1, paper: 'kariert', er: false }),
+    mount(o) {
+      const d = o.w.d, COLS = ['#1b1f24', '#1f4fd6', '#e0352b', '#1f8f55', '#e07a10'], SZ = [.005, .011, .024], PP = ['blanko', 'kariert', 'liniert'], PN = { blanko: 'Blanko', kariert: 'Kariert', liniert: 'Liniert' };
+      o.act('grid', 'Papier wechseln: blanko, kariert, liniert', () => { d.paper = PP[(PP.indexOf(d.paper) + 1) % 3]; f.className = 'dwf ' + d.paper; save(); toast('Papier: ' + PN[d.paper]); });
+      o.body.innerHTML = `<div class="dw"><div class="dwt">
+          ${COLS.map(c => `<button type="button" class="pc" data-c="${c}" style="background:${c}" aria-label="Stiftfarbe"></button>`).join('')}
+          ${SZ.map((s, i) => `<button type="button" class="ps" data-s="${i}" aria-label="Strichstärke ${i + 1}"><i style="width:${6 + i * 6}px;height:${6 + i * 6}px"></i></button>`).join('')}
+          <button type="button" class="mb" data-a="er" aria-label="Radiergummi" title="Radiergummi">${ic('eraser')}</button>
+          <span class="sp"></span>
+          <button type="button" class="mb" data-a="undo" aria-label="Rückgängig" title="Rückgängig">${ic('undo')}</button>
+          <button type="button" class="mb" data-a="clear" aria-label="Alles löschen" title="Alles löschen">${ic('trash')}</button>
+        </div><div class="dwf ${d.paper}"><canvas></canvas></div></div>`;
+      const f = $('.dwf', o.body), cv = $('canvas', o.body), ctx = cv.getContext('2d');
+      let W = 0, H = 0, cur = null, cleared = null;
+      const tools = () => {
+        $$('.pc', o.body).forEach(b => b.classList.toggle('on', !d.er && b.dataset.c === d.c));
+        $$('.ps', o.body).forEach(b => b.classList.toggle('on', +b.dataset.s === d.s));
+        $('[data-a=er]', o.body).classList.toggle('on', d.er);
+      };
+      const stroke = s => {
+        ctx.globalCompositeOperation = s.e ? 'destination-out' : 'source-over';
+        ctx.strokeStyle = ctx.fillStyle = s.c; ctx.lineWidth = s.w * W; ctx.lineCap = ctx.lineJoin = 'round';
+        const p = s.p;
+        ctx.beginPath();
+        if (p.length === 1) { ctx.arc(p[0][0] * W, p[0][1] * W, s.w * W / 2, 0, 7); ctx.fill(); return; }
+        ctx.moveTo(p[0][0] * W, p[0][1] * W);
+        for (let i = 1; i < p.length - 1; i++) ctx.quadraticCurveTo(p[i][0] * W, p[i][1] * W, (p[i][0] + p[i + 1][0]) / 2 * W, (p[i][1] + p[i + 1][1]) / 2 * W);
+        const l = p[p.length - 1]; ctx.lineTo(l[0] * W, l[1] * W); ctx.stroke();
+      };
+      const redraw = () => { ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, W, H); d.st.forEach(stroke); ctx.globalCompositeOperation = 'source-over'; };
+      const size = () => { W = f.clientWidth; H = f.clientHeight; const r = devicePixelRatio || 1; cv.width = Math.round(W * r); cv.height = Math.round(H * r); ctx.setTransform(r, 0, 0, r, 0, 0); redraw(); };
+      const pos = e => { const r = f.getBoundingClientRect(); return [+((e.clientX - r.left) / W).toFixed(4), +((e.clientY - r.top) / W).toFixed(4)]; };
+      f.addEventListener('pointerdown', e => {
+        if (e.button > 0) return;
+        f.setPointerCapture(e.pointerId);
+        cur = { c: d.c, w: SZ[d.s] * (d.er ? 3 : 1), e: d.er, p: [pos(e)] };
+        d.st.push(cur); stroke(cur); cleared = null;
+      });
+      f.addEventListener('pointermove', e => {
+        if (!cur) return;
+        const q = pos(e), l = cur.p[cur.p.length - 1];
+        if (Math.hypot(q[0] - l[0], q[1] - l[1]) * W < 2) return;
+        cur.p.push(q);
+        ctx.globalCompositeOperation = cur.e ? 'destination-out' : 'source-over';
+        ctx.strokeStyle = cur.c; ctx.lineWidth = cur.w * W; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(l[0] * W, l[1] * W); ctx.lineTo(q[0] * W, q[1] * W); ctx.stroke();
+      });
+      const end = () => { if (!cur) return; cur = null; redraw(); save(); };
+      f.addEventListener('pointerup', end); f.addEventListener('pointercancel', end);
+      o.body.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b || !b.closest('.dwt')) return;
+        if (b.dataset.c) { d.c = b.dataset.c; d.er = false; }
+        if (b.dataset.s) d.s = +b.dataset.s;
+        const a = b.dataset.a;
+        if (a === 'er') d.er = !d.er;
+        if (a === 'undo') { if (d.st.length) d.st.pop(); else if (cleared) { d.st = cleared; cleared = null; } redraw(); }
+        if (a === 'clear' && d.st.length) { cleared = d.st; d.st = []; redraw(); toast('Zeichnung gelöscht.', 'Rückgängig', () => { if (cleared) { d.st = cleared; cleared = null; redraw(); save(); } }); }
+        save(); tools();
+      });
+      const ro = new ResizeObserver(size); ro.observe(f);
+      o.cleanups.push(() => ro.disconnect());
+      tools();
+    }
+  },
+
+  qr: {
+    title: 'QR-Code', dock: 'QR-Code', w: 300, h: 360, min: [180, 200],
+    init: () => ({ t: '', edit: true }),
+    mount(o) {
+      const d = o.w.d;
+      const pb = o.act('pen', 'Link ändern', () => { d.edit = !d.edit; save(); form.hidden = !d.edit; pb.classList.toggle('on', d.edit); if (d.edit) inp.focus(); });
+      pb.classList.toggle('on', d.edit);
+      o.body.innerHTML = `<div class="qr"><div class="qrc"></div><div class="qrt"></div><form class="qrf"${d.edit ? '' : ' hidden'}><input class="in" id="qi-${o.w.id}" placeholder="Link oder Text" aria-label="Link oder Text für den QR-Code" autocomplete="off"><button class="btn" type="submit">OK</button></form></div>`;
+      const box = $('.qrc', o.body), cap = $('.qrt', o.body), form = $('form', o.body), inp = $('input', form);
+      inp.value = d.t;
+      const draw = async () => {
+        cap.textContent = d.t.replace(/^https?:\/\/(www\.)?/, '');
+        if (!d.t) { box.innerHTML = '<p>Link eintragen, dann erscheint hier der Code zum Scannen.</p>'; return; }
+        let qr;
+        try { qr = await loadQR(); } catch (e) { box.innerHTML = '<p>Die Datei lib/qrcode.js fehlt.</p>'; return; }
+        try {
+          qr.stringToBytes = qr.stringToBytesFuncs['UTF-8'];
+          const q = qr(0, 'M'); q.addData(d.t); q.make();
+          const n = q.getModuleCount(), m = 3; let p = '';
+          for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) p += `M${c + m} ${r + m}h1v1h-1z`;
+          box.innerHTML = `<svg viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" shape-rendering="crispEdges" role="img" aria-label="QR-Code"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#1b1f24"/></svg>`;
+        } catch (e) { box.innerHTML = '<p>Der Text ist zu lang für einen QR-Code.</p>'; }
+      };
+      form.addEventListener('submit', e => { e.preventDefault(); d.t = inp.value.trim(); if (d.t) d.edit = false; form.hidden = !d.edit; pb.classList.toggle('on', d.edit); save(); draw(); });
+      draw();
+    }
+  }
+};
+
+/* ---------- Zustand ---------- */
+const BGS = { tafel: 'linear-gradient(160deg,#2d5d4b,#1b3b30)', himmel: 'linear-gradient(180deg,#4aa3e6,#b9def7)', meer: 'linear-gradient(180deg,#0e6f8f,#083a57)', sonne: 'linear-gradient(160deg,#ffd257,#ff8f3a)', beere: 'linear-gradient(160deg,#c23b5f,#6f1a38)', wiese: 'linear-gradient(180deg,#a6dc78,#3f8f3a)', kreide: '#e4e7eb', nacht: '#171b26' };
+const BGN = { tafel: 'Tafel', himmel: 'Himmel', meer: 'Meer', sonne: 'Sonne', beere: 'Beere', wiese: 'Wiese', kreide: 'Kreide', nacht: 'Nacht' };
+const LIGHT = ['himmel', 'sonne', 'wiese', 'kreide'];
+const SAMPLE = 'Ali Anna Ben Clara David Elif Emil Emma Finn Hannah Ida Jonas Lea Leon Lina Luca Mara Mia Noah Paul Sofia Tim Yusuf Zoe'.split(' ');
+
+function defaults() {
+  const vw = innerWidth, vh = innerHeight - 90;
+  const st = { v: 1, widgets: [], z: 0, classes: [{ id: uid(), name: 'Beispielklasse 4a', names: SAMPLE }], bg: { kind: 'color', color: 'tafel', yt: null, dim: 0, zoom: 115 }, dock: true };
+  const W = (type, x, y, w, h, d) => st.widgets.push({ id: uid(), type, x, y, w, h, z: ++st.z, d });
+  const tw = clamp(Math.round(vw * .36), 300, 500), rw = 340, rx = vw - rw - 24;
+  W('todo', 24, 24, tw, clamp(vh - 48, 260, 480), { title: 'Heute in Mathe', input: true, items: [
+    { t: 'Buch S. 42, Nr. 1 bis 3', done: true },
+    { t: 'Arbeitsblatt „Brüche erweitern“', done: false },
+    { t: 'Ergebnisse mit dem Partner vergleichen', done: false },
+    { t: 'Wer fertig ist: Knobelkartei', done: false }] });
+  if (rx - (24 + tw) > 290) W('symbol', 24 + tw + 24, 24, 250, 290, { k: 'partner', pick: false });
+  W('clock', Math.max(24, rx), 24, rw, 190, { mode: 'digital' });
+  W('timer', Math.max(24, rx), 238, rw, 290, { dur: 900, left: 900, run: false, end: 0, sound: true });
+  return st;
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.v === 1 && Array.isArray(s.widgets)) {
+      if (!Array.isArray(s.classes) || !s.classes.length) s.classes = [{ id: uid(), name: 'Meine Klasse', names: [] }];
+      s.bg = Object.assign({ kind: 'color', color: 'tafel', yt: null, dim: 0, zoom: 115 }, s.bg);
+      s.widgets = s.widgets.filter(w => T[w.type] && w.d);
+      return s;
+    }
+  } catch (e) { /* ungültig */ }
+  return null;
+}
+let first = false;
+const S = load() || (first = true, defaults());
+let saveT = 0, warned = false;
+function flush() {
+  clearTimeout(saveT); saveT = 0;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { if (!warned) { warned = true; toast('Speichern nicht möglich: Der Browser-Speicher ist voll oder gesperrt.'); } }
+}
+function save() { clearTimeout(saveT); saveT = setTimeout(flush, 300); }
+addEventListener('pagehide', () => { if (saveT) flush(); });
+addEventListener('visibilitychange', () => { if (document.hidden && saveT) flush(); });
+
+const classOpts = sel => S.classes.map(c => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+
+/* ---------- Toast ---------- */
+const toastEl = $('#toast'), toastTx = $('span', toastEl), toastBtn = $('button', toastEl);
+let toastT = 0;
+function toast(msg, act, fn) {
+  toastTx.textContent = msg;
+  toastBtn.hidden = !act; toastBtn.textContent = act || '';
+  toastBtn.onclick = () => { toastEl.classList.remove('show'); fn && fn(); };
+  toastEl.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), act ? 6000 : 3800);
+}
+
+/* ---------- Fenster ---------- */
+const board = $('#board'), live = new Map();
+function fit(w) {
+  const vw = innerWidth, vh = innerHeight, m = T[w.type].min;
+  w.w = Math.round(clamp(w.w, Math.min(m[0], vw), vw));
+  w.h = Math.round(clamp(w.h, Math.min(m[1], vh), vh));
+  w.x = Math.round(clamp(w.x, 0, vw - w.w));
+  w.y = Math.round(clamp(w.y, 0, vh - w.h));
+}
+function place(o) { const s = o.el.style, w = o.w; s.left = w.x + 'px'; s.top = w.y + 'px'; s.width = w.w + 'px'; s.height = w.h + 'px'; s.zIndex = w.z; }
+function front(o) {
+  if (o.w.z === S.z) return;
+  if (S.z > 5000) { S.widgets.sort((a, b) => a.z - b.z).forEach((w, i) => { w.z = i + 1; const l = live.get(w.id); l && place(l); }); S.z = S.widgets.length; }
+  o.w.z = ++S.z; o.el.style.zIndex = o.w.z; save();
+}
+function render(o) {
+  o.cleanups.forEach(f => { try { f(); } catch (e) { /* egal */ } });
+  o.cleanups = []; o.body.innerHTML = ''; o.acts.innerHTML = '';
+  o.body.replaceWith(o.body = o.body.cloneNode(false));
+  T[o.w.type].mount(o);
+}
+function mount(w) {
+  const t = T[w.type];
+  const el = document.createElement('section');
+  el.className = 'w w-' + w.type; el.dataset.id = w.id; el.setAttribute('aria-label', t.title);
+  el.innerHTML = `<div class="wh"><span class="wt">${esc(t.title)}</span><span class="wa"></span><button class="ib" type="button" data-a="close" title="Schließen" aria-label="${esc(t.title)} schließen">${ic('x')}</button></div><div class="wb"></div><div class="wr" title="Größe ändern"></div>`;
+  board.append(el);
+  const o = { el, w, body: $('.wb', el), acts: $('.wa', el), cleanups: [] };
+  o.act = (icon, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ib'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = ic(icon); b.onclick = fn; o.acts.append(b); return b; };
+  o.tick = fn => { ticks.add(fn); o.cleanups.push(() => ticks.delete(fn)); fn(); };
+  o.re = () => render(o);
+  live.set(w.id, o);
+  fit(w); place(o); render(o);
+  el.addEventListener('pointerdown', () => front(o), true);
+  $('[data-a=close]', el).onclick = () => removeWidget(w.id);
+  dragger($('.wh', el), o, 'move');
+  dragger($('.wr', el), o, 'size');
+  return o;
+}
+function dragger(h, o, mode) {
+  h.addEventListener('pointerdown', e => {
+    if (e.button > 0 || (mode === 'move' && e.target.closest('button'))) return;
+    e.preventDefault();
+    h.setPointerCapture(e.pointerId);
+    const sx = e.clientX, sy = e.clientY, { x, y, w, h: hh } = o.w, m = T[o.w.type].min;
+    o.el.classList.add('drag');
+    const mv = ev => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (mode === 'move') { o.w.x = x + dx; o.w.y = y + dy; }
+      else { o.w.w = clamp(w + dx, m[0], innerWidth - o.w.x); o.w.h = clamp(hh + dy, m[1], innerHeight - o.w.y); }
+      fit(o.w); place(o);
+    };
+    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); o.el.classList.remove('drag'); save(); };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+}
+function addWidget(type) {
+  const t = T[type], vw = innerWidth, vh = innerHeight - 80, n = S.widgets.length % 6;
+  const w = { id: uid(), type, w: Math.min(t.w, vw - 16), h: Math.min(t.h, vh - 16), z: ++S.z, d: t.init() };
+  w.x = Math.round((vw - w.w) / 2 + (n - 2.5) * 30);
+  w.y = Math.round((vh - w.h) / 2 + (n - 2.5) * 24);
+  S.widgets.push(w); mount(w); save(); empty();
+}
+function removeWidget(id) {
+  const o = live.get(id); if (!o) return;
+  o.cleanups.forEach(f => { try { f(); } catch (e) { /* egal */ } });
+  o.el.remove(); live.delete(id);
+  const i = S.widgets.indexOf(o.w); S.widgets.splice(i, 1); save(); empty();
+  toast(`${T[o.w.type].title} geschlossen.`, 'Rückgängig', () => { S.widgets.splice(i, 0, o.w); mount(o.w); save(); empty(); });
+}
+const rerender = types => live.forEach(o => { if (types.includes(o.w.type)) render(o); });
+const empty = () => { $('#empty').hidden = S.widgets.length > 0; };
+addEventListener('resize', () => live.forEach(o => { fit(o.w); place(o); }));
+
+/* ---------- Werkzeugleiste ---------- */
+$('#tools').innerHTML = Object.entries(T).map(([k, t]) => `<button class="db" type="button" data-t="${k}" title="${esc(t.title)} hinzufügen">${ic(k)}${esc(t.dock)}</button>`).join('');
+$('#tools').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) addWidget(b.dataset.t); });
+$('#bBg').innerHTML = ic('bg') + 'Hintergrund';
+$('#bCls').innerHTML = ic('classes') + 'Klassen';
+$('#bHide').innerHTML = ic('hide') + 'Ausblenden';
+$('#dockTab').innerHTML = ic('show');
+const fsBtn = () => { $('#bFs').innerHTML = document.fullscreenElement ? ic('unfull') + 'Verlassen' : ic('full') + 'Vollbild'; };
+fsBtn();
+function toggleFs() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('Vollbild ist hier nicht möglich.'));
+  else toast('Vollbild ist hier nicht möglich.');
+}
+document.addEventListener('fullscreenchange', fsBtn);
+$('#bFs').onclick = toggleFs;
+const dockShow = v => { S.dock = v; $('#dock').hidden = !v; $('#dockTab').hidden = v; save(); };
+$('#bHide').onclick = () => { dockShow(false); toast('Leiste ausgeblendet. Unten rechts holst du sie zurück.'); };
+$('#dockTab').onclick = () => dockShow(true);
+document.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'f' || e.key === 'F') toggleFs();
+});
+
+/* ---------- Klassenlisten ---------- */
+const dC = $('#dlgC');
+let cCur = null, delArm = false;
+const curC = () => S.classes.find(c => c.id === cCur) || S.classes[0];
+function fillC() {
+  const c = curC(); cCur = c.id;
+  $('#cSel').innerHTML = classOpts(c.id);
+  $('#cName').value = c.name;
+  $('#cNames').value = c.names.join('\n');
+  countC();
+  $('#cDel').disabled = S.classes.length < 2; delArm = false; $('#cDel').textContent = 'Klasse löschen';
+}
+const countC = () => { const n = curC().names.length; $('#cCount').textContent = `(${n} ${n === 1 ? 'Name' : 'Namen'})`; };
+function openClasses(id) { cCur = id; fillC(); dC.showModal(); }
+$('#bCls').onclick = () => openClasses(S.classes[0].id);
+$('#cSel').onchange = e => { cCur = e.target.value; fillC(); };
+$('#cName').oninput = e => { curC().name = e.target.value.trim() || 'Ohne Namen'; $('#cSel').selectedOptions[0].textContent = curC().name; save(); };
+$('#cNames').oninput = e => { curC().names = e.target.value.split('\n').map(s => s.trim()).filter(Boolean); countC(); save(); };
+$('#cNew').onclick = () => { const c = { id: uid(), name: `Klasse ${S.classes.length + 1}`, names: [] }; S.classes.push(c); cCur = c.id; fillC(); save(); $('#cName').select(); };
+$('#cDel').onclick = () => {
+  if (S.classes.length < 2) return;
+  if (!delArm) { delArm = true; $('#cDel').textContent = 'Wirklich löschen?'; return; }
+  S.classes.splice(S.classes.indexOf(curC()), 1); cCur = S.classes[0].id; fillC(); save();
+};
+dC.addEventListener('close', () => rerender(['name', 'groups']));
+
+/* ---------- Hintergrund ---------- */
+const dB = $('#dlgB'), media = $('#bgm'), ytMsgEl = $('#ytMsg');
+$('.yth', dB).innerHTML = ic('yt') + 'YouTube-Video';
+$('#swatches').innerHTML = Object.keys(BGS).map(k => `<button type="button" data-k="${k}" class="${LIGHT.includes(k) ? 'lt' : ''}" style="background:${BGS[k]}">${BGN[k]}</button>`).join('');
+const ytMsg = (t, kind = '') => { ytMsgEl.textContent = t; ytMsgEl.className = 'msg ' + kind; };
+let yt = null, objURL = null, token = 0, ytApi = null;
+
+function look() {
+  const b = S.bg, r = document.documentElement.style;
+  r.setProperty('--dim', b.dim / 100); r.setProperty('--zoom', b.zoom / 100);
+  $('#bg').style.background = BGS[b.color] || BGS.tafel;
+  $('#bgDim').value = b.dim; $('#dimO').textContent = b.dim + ' %';
+  $('#bgZoom').value = b.zoom; $('#zoomO').textContent = b.zoom + ' %';
+  $$('#swatches button').forEach(x => x.classList.toggle('on', b.kind === 'color' && x.dataset.k === b.color));
+}
+function clearMedia() {
+  token++;
+  if (yt) { try { yt.destroy(); } catch (e) { /* egal */ } yt = null; }
+  if (objURL) { URL.revokeObjectURL(objURL); objURL = null; }
+  media.innerHTML = '';
+  vidBtn();
+}
+function parseYT(u) {
+  u = String(u).trim();
+  if (/^[\w-]{11}$/.test(u)) return { id: u, start: 0 };
+  let url; try { url = new URL(/^[a-z]+:\/\//i.test(u) ? u : 'https://' + u); } catch (e) { return null; }
+  const h = url.hostname.replace(/^(www|m|music)\./, '');
+  let id = '';
+  if (h === 'youtu.be') id = url.pathname.slice(1, 12);
+  else if (/(^|\.)youtube(-nocookie)?\.com$/.test(h)) {
+    id = url.searchParams.get('v') || '';
+    const m = url.pathname.match(/\/(embed|shorts|live|v)\/([\w-]{11})/); if (m) id = m[2];
+  }
+  if (!/^[\w-]{11}$/.test(id)) return null;
+  const t = url.searchParams.get('t') || url.searchParams.get('start') || '';
+  let start = 0;
+  const mm = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+  if (t && mm) start = (+(mm[1] || 0)) * 3600 + (+(mm[2] || 0)) * 60 + (+(mm[3] || 0));
+  return { id, start };
+}
+const loadYT = () => ytApi || (ytApi = new Promise((res, rej) => {
+  if (window.YT && window.YT.Player) return res(window.YT);
+  const prev = window.onYouTubeIframeAPIReady;
+  window.onYouTubeIframeAPIReady = () => { prev && prev(); res(window.YT); };
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  s.onerror = () => { ytApi = null; rej(new Error('api')); };
+  document.head.append(s);
+  setTimeout(() => { if (!(window.YT && window.YT.Player)) { ytApi = null; rej(new Error('timeout')); } }, 12000);
+}));
+const YTERR = {
+  2: 'Der Link ist ungültig. Bitte den Link aus der Adresszeile von YouTube kopieren.',
+  5: 'Dieses Video lässt sich im Browser nicht abspielen.',
+  100: 'Video nicht gefunden. Vielleicht ist es privat oder gelöscht.',
+  101: 'Der Kanal erlaubt das Einbetten dieses Videos nicht. Bitte ein anderes wählen.',
+  150: 'Der Kanal erlaubt das Einbetten dieses Videos nicht. Bitte ein anderes wählen.',
+  153: 'YouTube verweigert die Wiedergabe, weil die Seite als Datei geöffnet ist. Öffne sie über ihre Webadresse (z. B. GitHub Pages).'
+};
+async function startYT(v) {
+  clearMedia(); const my = token;
+  if (isFile) ytMsg('Hinweis: Die Seite ist als Datei geöffnet. YouTube spielt dann meist nicht ab (Fehler 153). Über die Webadresse klappt es.', 'err');
+  else ytMsg('Video wird geladen …');
+  const pv = { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: v.id, playsinline: 1, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, modestbranding: 1, cc_load_policy: 0, start: v.start || 0 };
+  let api = null;
+  try { api = await loadYT(); } catch (e) { api = null; }
+  if (my !== token) return;
+  if (!api) {
+    media.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v.id}?${new URLSearchParams(pv)}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" tabindex="-1" title="Hintergrundvideo"></iframe>`;
+    if (!isFile) ytMsg('Video läuft ohne Ton in Endlosschleife.', 'ok');
+    vidBtn(); return;
+  }
+  const holder = document.createElement('div'); media.append(holder);
+  yt = new api.Player(holder, {
+    host: 'https://www.youtube-nocookie.com', videoId: v.id, playerVars: pv,
+    events: {
+      onReady: e => { e.target.mute(); e.target.playVideo(); if (!isFile) ytMsg('Video läuft ohne Ton in Endlosschleife.', 'ok'); vidBtn(); },
+      onStateChange: e => {
+        if (e.data === 0) { e.target.seekTo(v.start || 0, true); e.target.playVideo(); }
+        if (e.data === 1 && !e.target.isMuted()) e.target.mute();
+        vidBtn();
+      },
+      onError: e => { const m = YTERR[e.data] || `YouTube meldet Fehler ${e.data}.`; ytMsg(m, 'err'); toast(m); }
+    }
+  });
+  const f = yt.getIframe && yt.getIframe();
+  if (f) { f.tabIndex = -1; f.title = 'Hintergrundvideo'; f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin'); }
+}
+
+/* Dateien (Video/Bild) bleiben in IndexedDB dieses Browsers */
+const idb = (() => {
+  let p = null;
+  const open = () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('klassenbildschirm', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = (mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('f', mode), q = fn(t.objectStore('f')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+  return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)) };
+})();
+async function startFile() {
+  clearMedia(); const my = token;
+  let rec = null; try { rec = await idb.get('bg'); } catch (e) { rec = null; }
+  if (my !== token) return;
+  if (!rec || !rec.blob) { S.bg.kind = 'color'; save(); look(); return; }
+  objURL = URL.createObjectURL(rec.blob);
+  if (rec.type.startsWith('video/')) {
+    const v = document.createElement('video');
+    Object.assign(v, { src: objURL, muted: true, loop: true, autoplay: true, playsInline: true });
+    v.setAttribute('muted', ''); v.addEventListener('play', vidBtn); v.addEventListener('pause', vidBtn);
+    media.append(v); v.play().catch(() => { /* Autoplay blockiert */ });
+  } else {
+    const i = document.createElement('img'); i.alt = ''; i.src = objURL; media.append(i);
+  }
+  $('#fileName').textContent = rec.name ? `Aktuell: ${rec.name}` : $('#fileName').textContent;
+  vidBtn();
+}
+function setMedia() {
+  if (S.bg.kind === 'yt' && S.bg.yt) startYT(S.bg.yt);
+  else if (S.bg.kind === 'file') startFile();
+  else clearMedia();
+  look();
+}
+function playing() {
+  if (yt && yt.getPlayerState) return yt.getPlayerState() === 1 || yt.getPlayerState() === 3;
+  const v = $('video', media); return v ? !v.paused : null;
+}
+function vidBtn() {
+  const b = $('#bVid'), hasVid = (S.bg.kind === 'yt' && S.bg.yt) || !!$('video', media);
+  b.hidden = !hasVid; if (!hasVid) return;
+  const p = playing();
+  b.innerHTML = p === false ? ic('play') + 'Video an' : ic('pause') + 'Video Pause';
+}
+$('#bVid').onclick = () => {
+  const p = playing();
+  if (yt && yt.pauseVideo) { p ? yt.pauseVideo() : yt.playVideo(); }
+  else { const v = $('video', media); if (v) p ? v.pause() : v.play(); }
+  setTimeout(vidBtn, 300);
+};
+$('#bBg').onclick = () => {
+  if (S.bg.kind === 'yt' && S.bg.yt) $('#ytUrl').value = S.bg.yt.url || '';
+  if (isFile && !ytMsgEl.textContent) ytMsg('Hinweis: Die Seite ist als Datei geöffnet. YouTube spielt dann meist nicht ab (Fehler 153). Über die Webadresse, z. B. GitHub Pages, klappt es.', 'err');
+  dB.showModal();
+};
+$('#ytForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const raw = $('#ytUrl').value, v = parseYT(raw);
+  if (!v) { ytMsg('Das sieht nicht nach einem YouTube-Link aus. Beispiel: https://www.youtube.com/watch?v=…', 'err'); return; }
+  S.bg.kind = 'yt'; S.bg.yt = { id: v.id, start: v.start, url: raw.trim() }; save();
+  startYT(S.bg.yt); look();
+});
+$('#bgFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (!/^(video|image)\//.test(f.type)) { toast('Bitte eine Video- oder Bilddatei wählen.'); return; }
+  try { await idb.set('bg', { blob: f, type: f.type, name: f.name }); }
+  catch (err) { toast('Die Datei ist zu groß für den Browser-Speicher. Sie läuft nur bis zum Neuladen.'); }
+  S.bg.kind = 'file'; save();
+  clearMedia(); const my = token;
+  objURL = URL.createObjectURL(f);
+  if (my === token) {
+    if (f.type.startsWith('video/')) { const v = document.createElement('video'); Object.assign(v, { src: objURL, muted: true, loop: true, autoplay: true, playsInline: true }); v.setAttribute('muted', ''); v.addEventListener('play', vidBtn); v.addEventListener('pause', vidBtn); media.append(v); v.play().catch(() => {}); }
+    else { const i = document.createElement('img'); i.alt = ''; i.src = objURL; media.append(i); }
+  }
+  $('#fileName').textContent = `Aktuell: ${f.name}`;
+  ytMsg(''); look(); vidBtn(); e.target.value = '';
+});
+$('#swatches').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  S.bg.kind = 'color'; S.bg.color = b.dataset.k; save(); clearMedia(); ytMsg(''); look();
+});
+$('#bgDim').oninput = e => { S.bg.dim = +e.target.value; save(); look(); };
+$('#bgZoom').oninput = e => { S.bg.zoom = +e.target.value; save(); look(); };
+$$('.dh [data-x]').forEach(b => { b.innerHTML = ic('x'); });
+$$('dialog [data-x]').forEach(b => b.addEventListener('click', ev => { ev.preventDefault(); b.closest('dialog').close(); }));
+$$('dialog').forEach(dl => dl.addEventListener('click', e => { if (e.target === dl) dl.close(); }));
+
+/* ---------- Start ---------- */
+S.widgets.forEach(mount);
+empty();
+dockShow(S.dock !== false);
+setMedia();
+if (first) setTimeout(() => toast('Beispiel-Tafel: Alles lässt sich verschieben, ändern und schließen.'), 600);
+}

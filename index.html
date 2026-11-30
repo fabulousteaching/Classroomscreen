@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Klassen-Tafel</title>
+<meta name="description" content="Classroom-Screen für den Unterricht: Aufgaben, Timer, Zufallsnamen, Gruppen, Lärmampel und YouTube-Video im Hintergrund.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<div id="bg" aria-hidden="true"><div id="bgm"></div></div>
+<div id="dim" aria-hidden="true"></div>
+
+<main id="board" aria-label="Tafel"></main>
+
+<p id="empty" hidden>Die Tafel ist leer. Unten in der Leiste holst du Werkzeuge dazu.</p>
+
+<nav id="dock" aria-label="Werkzeuge">
+  <div id="tools" class="dg"></div>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="db" id="bBg" type="button"></button>
+  <button class="db" id="bVid" type="button" hidden></button>
+  <button class="db" id="bCls" type="button"></button>
+  <button class="db" id="bFs" type="button"></button>
+  <button class="db" id="bHide" type="button"></button>
+</nav>
+<button id="dockTab" type="button" hidden aria-label="Werkzeugleiste einblenden" title="Werkzeugleiste einblenden"></button>
+
+<div id="toast" role="status" aria-live="polite"><span></span><button type="button" hidden></button></div>
+
+<dialog id="dlgB" aria-labelledby="dlgBh">
+  <form method="dialog" class="dh"><h2 id="dlgBh">Hintergrund</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
+  <div class="dc">
+    <section class="sec">
+      <h3 class="yth"></h3>
+      <p class="hint">Link einfügen: Das Video läuft ohne Ton und in Endlosschleife hinter allen Fenstern.</p>
+      <form id="ytForm" class="frm">
+        <input id="ytUrl" class="in" type="text" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…" aria-label="YouTube-Link">
+        <button class="btn" type="submit">Abspielen</button>
+      </form>
+      <p id="ytMsg" class="msg" role="status"></p>
+      <p class="hint small">Abgespielt wird über youtube-nocookie.com (erweiterter Datenschutzmodus), ohne Bedienelemente, Vorschläge oder Einblendungen. Werbung zeigt YouTube in eingebetteten Videos nur selten, ganz abschalten lässt sie sich dort technisch nicht. Sicher werbefrei ist eine eigene Videodatei.</p>
+    </section>
+    <section class="sec">
+      <h3>Eigenes Video oder Bild</h3>
+      <div class="frm">
+        <label class="btn g" for="bgFile">Datei wählen</label>
+        <input type="file" id="bgFile" accept="video/*,image/*" class="vh">
+        <span class="hint" id="fileName">MP4, WebM, JPG oder PNG. Bleibt nur in diesem Browser gespeichert.</span>
+      </div>
+    </section>
+    <section class="sec">
+      <h3>Farbe</h3>
+      <div id="swatches" class="sws"></div>
+    </section>
+    <section class="sec two">
+      <label class="rg" for="bgDim">Abdunkeln <output id="dimO"></output><input type="range" id="bgDim" min="0" max="70" step="5"></label>
+      <label class="rg" for="bgZoom">Ausschnitt vergrößern <output id="zoomO"></output><input type="range" id="bgZoom" min="100" max="160" step="5"></label>
+    </section>
+    <div class="frm end"><button class="btn" type="button" data-x>Fertig</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgC" aria-labelledby="dlgCh">
+  <form method="dialog" class="dh"><h2 id="dlgCh">Klassenlisten</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
+  <div class="dc">
+    <div class="frm">
+      <select id="cSel" class="in" aria-label="Klasse auswählen"></select>
+      <button class="btn g" id="cNew" type="button">Neue Klasse</button>
+    </div>
+    <label class="fl" for="cName">Name der Klasse<input id="cName" class="in" type="text" autocomplete="off"></label>
+    <label class="fl" for="cNames"><span>Namen, einer pro Zeile <b id="cCount"></b></span><textarea id="cNames" class="in ta" rows="10" spellcheck="false"></textarea></label>
+    <p class="hint small">Die Listen nutzen „Zufall“ und „Gruppen“. Gespeichert wird nur in diesem Browser.</p>
+    <div class="frm sb"><button class="btn g warn" id="cDel" type="button">Klasse löschen</button><button class="btn" type="button" data-x>Fertig</button></div>
+  </div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
