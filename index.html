@@ -25,6 +25,7 @@
   <button class="db" id="bBg" type="button"></button>
   <button class="db" id="bVid" type="button" hidden></button>
   <button class="db" id="bCls" type="button"></button>
+  <button class="db" id="bAcc" type="button"></button>
   <button class="db" id="bFs" type="button"></button>
   <button class="db" id="bHide" type="button"></button>
 </nav>
@@ -85,6 +86,11 @@
   </div>
 </dialog>
 
+<dialog id="dlgA" aria-labelledby="dlgAh">
+  <form method="dialog" class="dh"><h2 id="dlgAh">Konto</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
+  <div class="dc" id="acc"></div>
+</dialog>
+
 <dialog id="dlgC" aria-labelledby="dlgCh">
   <form method="dialog" class="dh"><h2 id="dlgCh">Klassenlisten</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
   <div class="dc">
@@ -99,6 +105,7 @@
   </div>
 </dialog>
 
+<script src="firebase-config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
