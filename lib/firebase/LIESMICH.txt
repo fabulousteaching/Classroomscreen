@@ -1,0 +1,3 @@
+Firebase JavaScript SDK 10.14.1 (Compat-Builds), unverändert aus dem npm-Paket "firebase".
+Lizenz: Apache License 2.0, https://github.com/firebase/firebase-js-sdk/blob/main/LICENSE
+Wird nur geladen, wenn in firebase-config.js Zugangsdaten eingetragen sind.
