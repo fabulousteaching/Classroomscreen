@@ -11,22 +11,22 @@ Unten in der Leiste holst du Fenster auf die Tafel. Jedes Fenster kannst du an d
 | **Aufgaben** | To-do-Liste für die Kinder: Überschrift und Aufgaben direkt anklicken und ändern, abhaken, umsortieren, löschen. Der Stift oben blendet die Eingabezeile aus. |
 | **Timer** | Countdown mit Vorgaben (1 bis 20 min), ±1 Minute, Gong am Ende. Auf die Zahl klicken, um eine Zeit einzutippen (z. B. `7` oder `2:30`). |
 | **Stoppuhr** | Mit Zehntelsekunden. |
-| **Uhr** | Digital oder als Zeigeruhr (Pfeil-Symbol oben), mit Datum. |
+| **Uhr** | Sieben Designs über das Regler-Symbol oben: Auto (passend zum Hintergrund), Digital, Klappzahlen, Ring, Zeiger klassisch, Zeiger modern und In Worten („Es ist Viertel nach zehn“). |
 | **Zufall** | Zieht einen Namen aus der Klassenliste, auf Wunsch ohne Wiederholung. |
 | **Gruppen** | Teilt die Klasse zufällig auf: nach Anzahl Gruppen oder Personen pro Gruppe. |
 | **Ampel** | Rot, Gelb, Grün per Klick. |
 | **Lärm** | Lautstärke-Messer über das Mikrofon, mit Gesicht, Grenze und Zähler. |
 | **Symbole** | Arbeitsform anzeigen: Einzel-, Partner-, Gruppenarbeit, Leise arbeiten, Flüstern, Melden, Augen nach vorne, Pause. |
 | **Würfel** | 1 bis 6 Würfel mit Summe. |
-| **Text** | Notizzettel, die Schrift passt sich der Größe an. Farbe über das Kreis-Symbol. |
+| **Text** | Notizzettel, die Schrift passt sich der Größe an. Farbe über das Kreis-Symbol: Gelb, Weiß, Blau, Rosa, Grün oder wie die anderen Kacheln. |
 | **Zeichnen** | Tafel zum Malen in fünf Farben, mit Radierer und Rückgängig. Papier blanko, kariert oder liniert. |
 | **QR-Code** | Link eingeben, die Kinder scannen ihn mit dem Tablet. |
 
-Rechts in der Leiste: **Hintergrund**, **Klassen** (Namenslisten), **Vollbild** (auch Taste `F`) und **Ausblenden**.
+Rechts in der Leiste: **Design** (Hintergrund und Kacheln), **Klassen** (Namenslisten), **Vollbild** (auch Taste `F`) und **Ausblenden**.
 
 ## YouTube-Video im Hintergrund
 
-1. **Hintergrund** öffnen, YouTube-Link einfügen, **Abspielen**.
+1. **Design** öffnen, Reiter **Hintergrund**, YouTube-Link einfügen, **Abspielen**.
 2. Das Video läuft **ohne Ton**, ohne Bedienelemente und in Endlosschleife hinter allen Fenstern.
 3. **Abdunkeln** macht die Fenster besser lesbar, **Ausschnitt vergrößern** schneidet YouTube-Einblendungen am Rand ab.
 4. In der Leiste erscheint **Video Pause**, damit du es schnell anhalten kannst.
@@ -45,6 +45,15 @@ YouTube spielt eingebettete Videos nicht ab, wenn die `index.html` direkt als Da
    `https://fabulousteaching.github.io/Classroomscreen/`
 
 Auch das Mikrofon für den Lärm-Messer funktioniert nur über `https://`.
+
+## Kacheln anpassen
+
+Unter **Design** → **Kacheln** stellst du ein:
+
+- **Transparenz**: wie stark der Hintergrund durch die Kacheln scheint (0 bis 80 %), auf Wunsch weichgezeichnet.
+- **Kachelfarbe** und **Schriftfarbe**: Weiß, Grau, Graphit, Schwarz oder eine eigene Farbe.
+
+Standard ist **Auto**: Kachel- und Schriftfarbe werden aus dem Hintergrund berechnet. Bei eigenen Bildern und Videos werden die Farben aus dem Bild selbst gelesen. Wechselst du den Hintergrund, passen sich die Kacheln an, und die Uhr auf „Auto“ wählt ein passendes Design.
 
 ## Wo werden die Daten gespeichert?
 

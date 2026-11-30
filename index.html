@@ -33,8 +33,28 @@
 <div id="toast" role="status" aria-live="polite"><span></span><button type="button" hidden></button></div>
 
 <dialog id="dlgB" aria-labelledby="dlgBh">
-  <form method="dialog" class="dh"><h2 id="dlgBh">Hintergrund</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
-  <div class="dc">
+  <form method="dialog" class="dh"><h2 id="dlgBh">Design</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
+  <div class="tabs seg" role="tablist" aria-label="Bereich">
+    <button type="button" role="tab" data-tab="bg">Hintergrund</button>
+    <button type="button" role="tab" data-tab="tiles">Kacheln</button>
+  </div>
+  <div class="dc tabp" data-p="tiles" role="tabpanel">
+    <p class="msg" id="lkHint"></p>
+    <section class="sec">
+      <label class="rg" for="lkTa">Transparenz <output id="taO"></output><input type="range" id="lkTa" min="0" max="80" step="5"></label>
+      <label class="cb"><input type="checkbox" id="lkBlur">Hintergrund hinter den Kacheln weichzeichnen</label>
+    </section>
+    <section class="sec">
+      <h3>Kachelfarbe</h3>
+      <div class="cks" id="lkTile"></div>
+    </section>
+    <section class="sec">
+      <h3>Schriftfarbe</h3>
+      <div class="cks" id="lkInk"></div>
+    </section>
+    <div class="frm sb"><button class="btn g" type="button" id="lkReset">Alles automatisch</button><button class="btn" type="button" data-x>Fertig</button></div>
+  </div>
+  <div class="dc tabp" data-p="bg" role="tabpanel">
     <section class="sec">
       <h3 class="yth"></h3>
       <p class="hint">Link einfügen: Das Video läuft ohne Ton und in Endlosschleife hinter allen Fenstern.</p>

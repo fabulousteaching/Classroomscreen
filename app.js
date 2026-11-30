@@ -11,6 +11,24 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const pad = n => String(n).padStart(2, '0');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* Farben */
+const hex2rgb = h => { h = String(h).replace('#', ''); if (h.length === 3) h = [...h].map(x => x + x).join(''); const n = parseInt(h, 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const rgb2hex = c => '#' + c.map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
+const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+function rgb2hsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  let h = 0, s = 0;
+  if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = (mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) / 6; }
+  return [h, s, l];
+}
+function hsl2rgb(h, s, l) {
+  if (!s) return [l * 255, l * 255, l * 255];
+  const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const t = x => { if (x < 0) x += 1; if (x > 1) x -= 1; return x < 1 / 6 ? p + (q - p) * 6 * x : x < .5 ? q : x < 2 / 3 ? p + (q - p) * (2 / 3 - x) * 6 : p; };
+  return [t(h + 1 / 3) * 255, t(h) * 255, t(h - 1 / 3) * 255];
+}
 const KEY = 'klassenbildschirm.v1';
 const isFile = location.protocol === 'file:';
 
@@ -53,7 +71,9 @@ const P = {
   check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
   shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
   grid: '<path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><rect x="3" y="3" width="18" height="18" rx="2"/>',
-  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.7-1 1.3-2-.5-1.1.3-2.3 1.5-2.3H17a4 4 0 0 0 4-4C21 7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/>',
+  wand: '<path d="M4 20 14 10"/><path d="m16 3 1 2.5L19.5 6.5 17 7.5 16 10l-1-2.5L12.5 6.5 15 5.5z"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
 
@@ -130,7 +150,95 @@ const symSvg = s => `<svg viewBox="0 0 100 100" fill="#fff" aria-hidden="true"><
 
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const GC = ['#2952ff', '#f0433a', '#12a150', '#f08c00', '#0ea5b7', '#e0316f', '#7048e8', '#8a6d3b', '#4c6ef5', '#344054'];
-const NOTE = { gelb: '#fff3b0', weiss: '#ffffff', blau: '#dde7ff', rosa: '#ffe0e8', gruen: '#d6f5e7' };
+const NOTE = { kachel: null, gelb: '#fff3b0', weiss: '#ffffff', blau: '#dde7ff', rosa: '#ffe0e8', gruen: '#d6f5e7' };
+const NOTEN = { kachel: 'wie die anderen Kacheln', gelb: 'Gelb', weiss: 'Weiß', blau: 'Blau', rosa: 'Rosa', gruen: 'Grün' };
+
+/* ---------- Uhr-Designs ---------- */
+const CLOCKS = [['auto', 'Auto', ''], ['digital', 'Digital', 'Ziffern mit Sekunden'], ['flip', 'Klappzahlen', 'wie eine Anzeigetafel'], ['ring', 'Ring', 'Sekunden als Kreis'], ['analog', 'Zeiger klassisch', 'mit Zahlen 1 bis 12'], ['minimal', 'Zeiger modern', 'schlicht, ohne Zahlen'], ['wort', 'In Worten', '„Viertel nach zehn“']];
+const CLN = Object.fromEntries(CLOCKS.map(([k, l]) => [k, l]));
+const SQUARE = ['ring', 'analog', 'minimal'];
+const DAYF = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const DAYS = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+const xy = (r, a) => [(100 + r * Math.sin(a)).toFixed(2), (100 - r * Math.cos(a)).toFixed(2)];
+function wortZeit(h, m) {
+  const Z = ['zwölf', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf'];
+  let q = Math.round(m / 5) * 5, hh = h % 12;
+  if (q === 60) { q = 0; hh = (hh + 1) % 12; }
+  const c = Z[hh], n = Z[(hh + 1) % 12];
+  const t = { 0: hh === 1 ? 'ein Uhr' : `${c} Uhr`, 5: `fünf nach ${c}`, 10: `zehn nach ${c}`, 15: `Viertel nach ${c}`, 20: `zwanzig nach ${c}`, 25: `fünf vor halb ${n}`, 30: `halb ${n}`, 35: `fünf nach halb ${n}`, 40: `zwanzig vor ${n}`, 45: `Viertel vor ${n}`, 50: `zehn vor ${n}`, 55: `fünf vor ${n}` }[q];
+  return `Es ist <span>${t}</span>.`;
+}
+function analogMount(o, numbers) {
+  let t = '', n = '';
+  for (let i = 0; i < 60; i++) {
+    const big = i % 5 === 0; if (!numbers && !big) continue;
+    const a = i * Math.PI / 30, q = i % 15 === 0;
+    const [x1, y1] = xy(numbers ? (big ? 82 : 88) : (q ? 72 : 79), a), [x2, y2] = xy(numbers ? 93 : 90, a);
+    t += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${numbers ? (big ? 3.5 : 1.4) : (q ? 7 : 4.5)}"/>`;
+  }
+  if (numbers) for (let h = 1; h <= 12; h++) { const [x, y] = xy(69, h * Math.PI / 6); n += `<text x="${x}" y="${y}">${h}</text>`; }
+  o.body.innerHTML = `<div class="ck2"><svg class="ana${numbers ? '' : ' mn'}" viewBox="0 0 200 200" role="img" aria-label="Zeigeruhr"><circle cx="100" cy="100" r="97" class="af"/><g class="at">${t}</g><g class="an">${n}</g><line class="hh" x1="100" y1="112" x2="100" y2="${numbers ? 54 : 50}"/><line class="mh" x1="100" y1="116" x2="100" y2="${numbers ? 24 : 20}"/><line class="sh" x1="100" y1="124" x2="100" y2="18"/><circle cx="100" cy="100" r="5.5" class="ac"/></svg><div class="ckd"></div></div>`;
+  const hh = $('.hh', o.body), mh = $('.mh', o.body), sh = $('.sh', o.body), dd = $('.ckd', o.body);
+  let last = -1;
+  o.tick(() => {
+    const now = new Date(), s = now.getSeconds(), m = now.getMinutes(), h = now.getHours() % 12;
+    sh.setAttribute('transform', `rotate(${((numbers ? s : s + now.getMilliseconds() / 1000) * 6).toFixed(2)} 100 100)`);
+    if (s === last) return; last = s;
+    hh.setAttribute('transform', `rotate(${(h + m / 60) * 30} 100 100)`);
+    mh.setAttribute('transform', `rotate(${(m + s / 60) * 6} 100 100)`);
+    dd.textContent = DAYF.format(now);
+  });
+}
+const CLOCK_R = {
+  digital(o) {
+    o.body.innerHTML = '<div class="ck2"><div class="ckt" role="timer"></div><div class="ckd"></div></div>';
+    const tt = $('.ckt', o.body), dd = $('.ckd', o.body); let last = -1;
+    o.tick(() => {
+      const now = new Date(), s = now.getSeconds(); if (s === last) return; last = s;
+      tt.innerHTML = `${pad(now.getHours())}:${pad(now.getMinutes())}<small>:${pad(s)}</small>`;
+      dd.textContent = DAYF.format(now);
+    });
+  },
+  flip(o) {
+    o.body.innerHTML = '<div class="ck2"><div class="flp" role="timer"><b><i></i><i></i></b><em>:</em><b><i></i><i></i></b></div><div class="ckd"></div></div>';
+    const cells = $$('.flp i', o.body), dd = $('.ckd', o.body); let last = '';
+    o.tick(() => {
+      const now = new Date(), v = pad(now.getHours()) + pad(now.getMinutes()); if (v === last) return;
+      [...v].forEach((ch, i) => {
+        if (cells[i].textContent === ch) return;
+        cells[i].textContent = ch;
+        if (last && !reduced) { cells[i].classList.remove('go'); void cells[i].offsetWidth; cells[i].classList.add('go'); }
+      });
+      last = v; dd.textContent = DAYF.format(now);
+    });
+  },
+  ring(o) {
+    const C = 2 * Math.PI * 88;
+    o.body.innerHTML = `<div class="ck2"><svg class="ana rg2" viewBox="0 0 200 200" role="timer"><circle cx="100" cy="100" r="88" class="trk"/><circle cx="100" cy="100" r="88" class="prg" stroke-dasharray="${C.toFixed(1)}"/><text x="100" y="116" class="rt"></text><text x="100" y="142" class="rd"></text></svg></div>`;
+    const prg = $('.prg', o.body), rt = $('.rt', o.body), rd = $('.rd', o.body); let last = '';
+    o.tick(() => {
+      const now = new Date(), f = (now.getSeconds() + now.getMilliseconds() / 1000) / 60;
+      prg.setAttribute('stroke-dashoffset', (C * (1 - f)).toFixed(1));
+      const v = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      if (v !== last) { last = v; rt.textContent = v; rd.textContent = DAYS.format(now); }
+    });
+  },
+  analog(o) { analogMount(o, true); },
+  minimal(o) { analogMount(o, false); },
+  wort(o) {
+    o.body.innerHTML = '<div class="wo"><div class="wot" aria-live="polite"></div><div class="wos"></div></div>';
+    const t = $('.wot', o.body), s = $('.wos', o.body); let last = '';
+    o.tick(() => {
+      const now = new Date(), v = `${now.getHours()}:${now.getMinutes()}`; if (v === last) return; last = v;
+      t.innerHTML = wortZeit(now.getHours(), now.getMinutes());
+      s.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())} Uhr`;
+    });
+  }
+};
+function autoClock() {
+  if (S.bg.kind === 'color') return ({ lagune: 'ring', ozean: 'ring', beere: 'ring', graphit: 'flip', tafel: 'analog', polar: 'minimal', papier: 'minimal', pfirsich: 'digital', sonne: 'digital' })[S.bg.color] || 'digital';
+  return 'ring';
+}
 
 /* ---------- QR-Bibliothek (liegt in lib/) ---------- */
 let qrP = null;
@@ -287,40 +395,25 @@ const T = {
   },
 
   clock: {
-    title: 'Uhr', dock: 'Uhr', c: CAT.ORANGE, w: 330, h: 200, min: [200, 120],
-    init: () => ({ mode: 'digital' }),
+    title: 'Uhr', dock: 'Uhr', c: CAT.ORANGE, w: 330, h: 260, min: [200, 120],
+    init: () => ({ design: 'auto', pick: false }),
     mount(o) {
       const d = o.w.d;
-      o.act('swap', 'Zwischen Digital- und Zeigeruhr wechseln', () => { d.mode = d.mode === 'analog' ? 'digital' : 'analog'; if (d.mode === 'analog' && o.w.h < 300) { o.w.h = Math.max(o.w.h, 320); fit(o.w); place(o); } save(); o.re(); });
-      const df = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-      if (d.mode === 'analog') {
-        let t = '', n = '';
-        for (let i = 0; i < 60; i++) {
-          const a = i * Math.PI / 30, big = i % 5 === 0, r1 = big ? 82 : 88;
-          t += `<line x1="${(100 + r1 * Math.sin(a)).toFixed(2)}" y1="${(100 - r1 * Math.cos(a)).toFixed(2)}" x2="${(100 + 93 * Math.sin(a)).toFixed(2)}" y2="${(100 - 93 * Math.cos(a)).toFixed(2)}" stroke-width="${big ? 3.5 : 1.4}"/>`;
-        }
-        for (let h = 1; h <= 12; h++) { const a = h * Math.PI / 6; n += `<text x="${(100 + 69 * Math.sin(a)).toFixed(2)}" y="${(100 - 69 * Math.cos(a)).toFixed(2)}">${h}</text>`; }
-        o.body.innerHTML = `<div class="ck"><svg class="ana" viewBox="0 0 200 200" role="img" aria-label="Zeigeruhr"><circle cx="100" cy="100" r="97" class="af"/><g class="at">${t}</g><g class="an">${n}</g><line class="hh" x1="100" y1="112" x2="100" y2="54"/><line class="mh" x1="100" y1="116" x2="100" y2="24"/><line class="sh" x1="100" y1="124" x2="100" y2="18"/><circle cx="100" cy="100" r="5.5" class="ac"/></svg><div class="ckd"></div></div>`;
-        const hh = $('.hh', o.body), mh = $('.mh', o.body), sh = $('.sh', o.body), dd = $('.ckd', o.body);
-        let last = -1;
-        o.tick(() => {
-          const now = new Date(), s = now.getSeconds(); if (s === last) return; last = s;
-          const m = now.getMinutes(), h = now.getHours() % 12;
-          hh.setAttribute('transform', `rotate(${(h + m / 60) * 30} 100 100)`);
-          mh.setAttribute('transform', `rotate(${(m + s / 60) * 6} 100 100)`);
-          sh.setAttribute('transform', `rotate(${s * 6} 100 100)`);
-          dd.textContent = df.format(now);
+      if (!d.design) d.design = d.mode === 'analog' ? 'analog' : 'auto';
+      const pb = o.act('sliders', 'Uhr-Design wählen', () => { d.pick = !d.pick; save(); o.re(); });
+      pb.classList.toggle('on', !!d.pick);
+      if (d.pick) {
+        o.body.innerHTML = `<div class="cgrid">${CLOCKS.map(([k, l, s]) => `<button type="button" data-k="${k}" class="${k === d.design ? 'on' : ''}">${l}<small>${k === 'auto' ? 'passt gerade: ' + CLN[autoClock()] : s}</small></button>`).join('')}</div>`;
+        o.body.addEventListener('click', e => {
+          const b = e.target.closest('button[data-k]'); if (!b) return;
+          d.design = b.dataset.k; d.pick = false;
+          const des = d.design === 'auto' ? autoClock() : d.design;
+          if (SQUARE.includes(des) && o.w.h < 300) { o.w.h = 320; o.w.w = Math.max(o.w.w, 300); fit(o.w); place(o); }
+          save(); o.re();
         });
-      } else {
-        o.body.innerHTML = '<div class="ck"><div class="ckt" role="timer"></div><div class="ckd"></div></div>';
-        const tt = $('.ckt', o.body), dd = $('.ckd', o.body);
-        let last = -1;
-        o.tick(() => {
-          const now = new Date(), s = now.getSeconds(); if (s === last) return; last = s;
-          tt.innerHTML = `${pad(now.getHours())}:${pad(now.getMinutes())}<small>:${pad(s)}</small>`;
-          dd.textContent = df.format(now);
-        });
+        return;
       }
+      CLOCK_R[d.design === 'auto' || !CLOCK_R[d.design] ? autoClock() : d.design](o);
     }
   },
 
@@ -562,8 +655,12 @@ const T = {
     init: () => ({ t: '', c: 'gelb' }),
     mount(o) {
       const d = o.w.d, keys = Object.keys(NOTE);
-      const paint = () => { o.el.style.background = NOTE[d.c] || NOTE.gelb; };
-      o.act('color', 'Farbe des Zettels wechseln', () => { d.c = keys[(keys.indexOf(d.c) + 1) % keys.length]; save(); paint(); });
+      const paint = () => {
+        const c = NOTE[d.c]; o.el.classList.toggle('lt', !!c);
+        if (c) { o.el.style.setProperty('--tile-rgb', hex2rgb(c).join(' ')); o.el.style.setProperty('--ink-rgb', '16 24 40'); }
+        else { o.el.style.removeProperty('--tile-rgb'); o.el.style.removeProperty('--ink-rgb'); }
+      };
+      o.act('color', 'Farbe des Zettels wechseln', () => { d.c = keys[(keys.indexOf(d.c) + 1) % keys.length]; save(); paint(); toast('Zettel: ' + NOTEN[d.c]); });
       o.body.innerHTML = '<div class="txw"><div class="tx" aria-label="Notiztext"></div></div>';
       const box = $('.txw', o.body), tx = $('.tx', o.body);
       editable(tx); tx.textContent = d.t;
@@ -578,7 +675,7 @@ const T = {
       };
       tx.addEventListener('input', () => { d.t = tx.innerText.replace(/\n$/, ''); if (!tx.textContent) tx.innerHTML = ''; save(); fitText(); });
       const ro = new ResizeObserver(fitText); ro.observe(box);
-      o.cleanups.push(() => ro.disconnect(), () => { o.el.style.background = ''; });
+      o.cleanups.push(() => ro.disconnect(), () => { o.el.classList.remove('lt'); o.el.style.removeProperty('--tile-rgb'); o.el.style.removeProperty('--ink-rgb'); });
       paint();
       if (document.fonts) document.fonts.ready.then(fitText);
     }
@@ -682,14 +779,17 @@ const T = {
 
 /* ---------- Zustand ---------- */
 const mesh = (base, a, b, c) => `radial-gradient(at 12% 18%,${a} 0,transparent 55%),radial-gradient(at 88% 10%,${b} 0,transparent 50%),radial-gradient(at 72% 96%,${c} 0,transparent 55%),${base}`;
-const BGS = { lagune: mesh('#0b3d4f', '#1aa3a8', '#3a6df0', '#0d6b5c'), ozean: mesh('#0b2766', '#2f6bff', '#22b8cf', '#1c3fa8'), beere: mesh('#4a0f2b', '#c2185b', '#ff6f61', '#7a1f4f'), graphit: mesh('#15171c', '#2f3644', '#3b404c', '#1e2a33'), tafel: 'linear-gradient(160deg,#2d5d4b,#1b3b30)', polar: mesh('#e8efff', '#bfd3ff', '#cdf3ea', '#e9e3ff'), pfirsich: mesh('#ffe8d9', '#ffb58c', '#ffdca8', '#ff9fb2'), sonne: mesh('#ffd166', '#ff9f43', '#ffe48f', '#ff7b54'), papier: '#eef0f3' };
+const BGP = { lagune: ['#0b3d4f', '#1aa3a8', '#3a6df0', '#0d6b5c'], ozean: ['#0b2766', '#2f6bff', '#22b8cf', '#1c3fa8'], beere: ['#4a0f2b', '#c2185b', '#ff6f61', '#7a1f4f'], graphit: ['#15171c', '#2f3644', '#3b404c', '#1e2a33'], tafel: ['#2d5d4b', '#1b3b30'], polar: ['#e8efff', '#bfd3ff', '#cdf3ea', '#e9e3ff'], pfirsich: ['#ffe8d9', '#ffb58c', '#ffdca8', '#ff9fb2'], sonne: ['#ffd166', '#ff9f43', '#ffe48f', '#ff7b54'], papier: ['#eef0f3'] };
+const BGS = Object.fromEntries(Object.entries(BGP).map(([k, c]) => [k, c.length === 4 ? mesh(...c) : c.length === 2 ? `linear-gradient(160deg,${c[0]},${c[1]})` : c[0]]));
+const avgOf = c => { const x = c.map(hex2rgb); return c.length === 4 ? [0, 1, 2].map(i => x[0][i] * .55 + (x[1][i] + x[2][i] + x[3][i]) * .15) : [0, 1, 2].map(i => x.reduce((a, v) => a + v[i], 0) / x.length); };
 const BGN = { lagune: 'Lagune', ozean: 'Ozean', beere: 'Beere', graphit: 'Graphit', tafel: 'Tafel', polar: 'Polar', pfirsich: 'Pfirsich', sonne: 'Sonne', papier: 'Papier' };
 const LIGHT = ['polar', 'pfirsich', 'sonne', 'papier'];
 const SAMPLE = 'Ali Anna Ben Clara David Elif Emil Emma Finn Hannah Ida Jonas Lea Leon Lina Luca Mara Mia Noah Paul Sofia Tim Yusuf Zoe'.split(' ');
 
+const LOOK0 = { tile: 'auto', ink: 'auto', ta: 15, blur: true };
 function defaults() {
   const vw = innerWidth, vh = innerHeight - 90;
-  const st = { v: 1, widgets: [], z: 0, classes: [{ id: uid(), name: 'Beispielklasse 4a', names: SAMPLE }], bg: { kind: 'color', color: 'lagune', yt: null, dim: 0, zoom: 115 }, dock: true };
+  const st = { v: 1, widgets: [], z: 0, classes: [{ id: uid(), name: 'Beispielklasse 4a', names: SAMPLE }], bg: { kind: 'color', color: 'lagune', yt: null, dim: 0, zoom: 115 }, look: { ...LOOK0 }, dock: true };
   const W = (type, x, y, w, h, d) => st.widgets.push({ id: uid(), type, x, y, w, h, z: ++st.z, d });
   const tw = clamp(Math.round(vw * .36), 300, 500), rw = 340, rx = vw - rw - 24;
   W('todo', 24, 24, tw, clamp(vh - 48, 260, 480), { title: 'Heute in Mathe', input: true, items: [
@@ -698,8 +798,8 @@ function defaults() {
     { t: 'Ergebnisse mit dem Partner vergleichen', done: false },
     { t: 'Wer fertig ist: Knobelkartei', done: false }] });
   if (rx - (24 + tw) > 290) W('symbol', 24 + tw + 24, 24, 250, 290, { k: 'partner', pick: false });
-  W('clock', Math.max(24, rx), 24, rw, 190, { mode: 'digital' });
-  W('timer', Math.max(24, rx), 238, rw, 340, { dur: 900, left: 900, run: false, end: 0, sound: true });
+  W('clock', Math.max(24, rx), 24, rw, 250, { design: 'auto', pick: false });
+  W('timer', Math.max(24, rx), 298, rw, 340, { dur: 900, left: 900, run: false, end: 0, sound: true });
   return st;
 }
 function load() {
@@ -708,6 +808,7 @@ function load() {
     if (s && s.v === 1 && Array.isArray(s.widgets)) {
       if (!Array.isArray(s.classes) || !s.classes.length) s.classes = [{ id: uid(), name: 'Meine Klasse', names: [] }];
       s.bg = Object.assign({ kind: 'color', color: 'lagune', yt: null, dim: 0, zoom: 115 }, s.bg);
+      s.look = Object.assign({ ...LOOK0 }, s.look);
       s.widgets = s.widgets.filter(w => T[w.type] && w.d);
       return s;
     }
@@ -818,7 +919,8 @@ addEventListener('resize', () => live.forEach(o => { fit(o.w); place(o); }));
 const tile = n => `<span class="dt">${ic(n)}</span>`;
 $('#tools').innerHTML = DOCK.map(k => `<button class="db" type="button" data-t="${k}" style="--tc:${T[k].c}" title="${esc(T[k].title)} hinzufügen">${tile(k)}${esc(T[k].dock)}</button>`).join('');
 $('#tools').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) addWidget(b.dataset.t); });
-$('#bBg').innerHTML = tile('bg') + 'Hintergrund';
+$('#bBg').innerHTML = tile('palette') + 'Design';
+$('#bBg').title = 'Hintergrund, Kacheln und Farben';
 $('#bCls').innerHTML = tile('classes') + 'Klassen';
 $('#bHide').innerHTML = tile('hide') + 'Ausblenden';
 $('#dockTab').innerHTML = ic('show');
@@ -871,7 +973,7 @@ const dB = $('#dlgB'), media = $('#bgm'), ytMsgEl = $('#ytMsg');
 $('.yth', dB).innerHTML = ic('yt') + 'YouTube-Video';
 $('#swatches').innerHTML = Object.keys(BGS).map(k => `<button type="button" data-k="${k}" class="${LIGHT.includes(k) ? 'lt' : ''}" style="background:${BGS[k]}">${BGN[k]}</button>`).join('');
 const ytMsg = (t, kind = '') => { ytMsgEl.textContent = t; ytMsgEl.className = 'msg ' + kind; };
-let yt = null, objURL = null, token = 0, ytApi = null;
+let yt = null, objURL = null, token = 0, ytApi = null, bgAvg = null, bgSrc = 'preset', lastAuto = null;
 
 function look() {
   const b = S.bg, r = document.documentElement.style;
@@ -880,12 +982,13 @@ function look() {
   $('#bgDim').value = b.dim; $('#dimO').textContent = b.dim + ' %';
   $('#bgZoom').value = b.zoom; $('#zoomO').textContent = b.zoom + ' %';
   $$('#swatches button').forEach(x => x.classList.toggle('on', b.kind === 'color' && x.dataset.k === b.color));
+  applyLook();
 }
 function clearMedia() {
   token++;
   if (yt) { try { yt.destroy(); } catch (e) { /* egal */ } yt = null; }
   if (objURL) { URL.revokeObjectURL(objURL); objURL = null; }
-  media.innerHTML = '';
+  media.innerHTML = ''; bgAvg = null;
   vidBtn();
 }
 function parseYT(u) {
@@ -926,6 +1029,7 @@ const YTERR = {
 };
 async function startYT(v) {
   clearMedia(); const my = token;
+  sampleYT(v.id, my);
   if (isFile) ytMsg('Hinweis: Die Seite ist als Datei geöffnet. YouTube spielt dann meist nicht ab (Fehler 153). Über die Webadresse klappt es.', 'err');
   else ytMsg('Video wird geladen …');
   const pv = { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: v.id, playsinline: 1, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, modestbranding: 1, cc_load_policy: 0, start: v.start || 0 };
@@ -961,22 +1065,46 @@ const idb = (() => {
   const tx = (mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('f', mode), q = fn(t.objectStore('f')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
   return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)) };
 })();
+/* Durchschnittsfarbe eines Bildes oder Videobildes, für die automatischen Kachelfarben */
+function sampleEl(src) {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 24;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, 24, 24);
+    const d = x.getImageData(0, 0, 24, 24).data; let r = 0, g = 0, b = 0;
+    for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+    const n = d.length / 4; return [r / n, g / n, b / n];
+  } catch (e) { return null; }
+}
+function watchMedia(el, my) {
+  const take = () => { if (my !== token) return; const c = sampleEl(el); if (c && c.some(v => v > 4)) { bgAvg = c; applyLook(); } };
+  if (el.tagName === 'IMG') el.addEventListener('load', take);
+  else { el.addEventListener('loadeddata', take); el.addEventListener('playing', () => setTimeout(take, 1500), { once: true }); }
+}
+function sampleYT(id, my) {
+  const im = new Image(); im.crossOrigin = 'anonymous';
+  im.onload = () => { if (my !== token) return; const c = sampleEl(im); if (c) { bgAvg = c; applyLook(); } };
+  im.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+}
+function showFile(blob, type, name) {
+  clearMedia(); const my = token;
+  objURL = URL.createObjectURL(blob);
+  let el;
+  if (type.startsWith('video/')) {
+    el = document.createElement('video');
+    Object.assign(el, { src: objURL, muted: true, loop: true, autoplay: true, playsInline: true });
+    el.setAttribute('muted', ''); el.addEventListener('play', vidBtn); el.addEventListener('pause', vidBtn);
+  } else { el = document.createElement('img'); el.alt = ''; el.src = objURL; }
+  watchMedia(el, my); media.append(el);
+  if (el.play) el.play().catch(() => { /* Autoplay blockiert */ });
+  if (name) $('#fileName').textContent = `Aktuell: ${name}`;
+  vidBtn();
+}
 async function startFile() {
   clearMedia(); const my = token;
   let rec = null; try { rec = await idb.get('bg'); } catch (e) { rec = null; }
   if (my !== token) return;
   if (!rec || !rec.blob) { S.bg.kind = 'color'; save(); look(); return; }
-  objURL = URL.createObjectURL(rec.blob);
-  if (rec.type.startsWith('video/')) {
-    const v = document.createElement('video');
-    Object.assign(v, { src: objURL, muted: true, loop: true, autoplay: true, playsInline: true });
-    v.setAttribute('muted', ''); v.addEventListener('play', vidBtn); v.addEventListener('pause', vidBtn);
-    media.append(v); v.play().catch(() => { /* Autoplay blockiert */ });
-  } else {
-    const i = document.createElement('img'); i.alt = ''; i.src = objURL; media.append(i);
-  }
-  $('#fileName').textContent = rec.name ? `Aktuell: ${rec.name}` : $('#fileName').textContent;
-  vidBtn();
+  showFile(rec.blob, rec.type, rec.name);
 }
 function setMedia() {
   if (S.bg.kind === 'yt' && S.bg.yt) startYT(S.bg.yt);
@@ -1018,14 +1146,8 @@ $('#bgFile').addEventListener('change', async e => {
   try { await idb.set('bg', { blob: f, type: f.type, name: f.name }); }
   catch (err) { toast('Die Datei ist zu groß für den Browser-Speicher. Sie läuft nur bis zum Neuladen.'); }
   S.bg.kind = 'file'; save();
-  clearMedia(); const my = token;
-  objURL = URL.createObjectURL(f);
-  if (my === token) {
-    if (f.type.startsWith('video/')) { const v = document.createElement('video'); Object.assign(v, { src: objURL, muted: true, loop: true, autoplay: true, playsInline: true }); v.setAttribute('muted', ''); v.addEventListener('play', vidBtn); v.addEventListener('pause', vidBtn); media.append(v); v.play().catch(() => {}); }
-    else { const i = document.createElement('img'); i.alt = ''; i.src = objURL; media.append(i); }
-  }
-  $('#fileName').textContent = `Aktuell: ${f.name}`;
-  ytMsg(''); look(); vidBtn(); e.target.value = '';
+  showFile(f, f.type, f.name);
+  ytMsg(''); look(); e.target.value = '';
 });
 $('#swatches').addEventListener('click', e => {
   const b = e.target.closest('button[data-k]'); if (!b) return;
@@ -1033,11 +1155,79 @@ $('#swatches').addEventListener('click', e => {
 });
 $('#bgDim').oninput = e => { S.bg.dim = +e.target.value; save(); look(); };
 $('#bgZoom').oninput = e => { S.bg.zoom = +e.target.value; save(); look(); };
+/* ---------- Kacheln: Transparenz und Farben ---------- */
+const TILE_OPTS = [['auto', 'Auto'], ['#ffffff', 'Weiß'], ['#eef1f5', 'Hellgrau'], ['#1d222b', 'Graphit'], ['#000000', 'Schwarz']];
+const INK_OPTS = [['auto', 'Auto'], ['#101828', 'Schwarz'], ['#ffffff', 'Weiß'], ['#1d3fd6', 'Blau'], ['#0f6b3a', 'Grün'], ['#a11d1d', 'Rot']];
+function bgColor() {
+  let c;
+  if (S.bg.kind === 'color') { c = avgOf(BGP[S.bg.color] || BGP.lagune); bgSrc = 'preset'; }
+  else if (bgAvg) { c = bgAvg; bgSrc = 'sampled'; }
+  else { c = [22, 28, 36]; bgSrc = 'fallback'; }
+  const k = 1 - S.bg.dim / 100;
+  return c.map(v => v * k);
+}
+function applyLook() {
+  const L = S.look, bg = bgColor(), [h, s0] = rgb2hsl(bg), s = s0 < .08 ? 0 : s0;
+  let tile = L.tile === 'auto' ? null : hex2rgb(L.tile);
+  let ink = L.ink === 'auto' ? null : hex2rgb(L.ink);
+  const dark = tile ? lum(tile) < .3 : ink ? lum(ink) > .45 : lum(bg) < .22;
+  if (!tile) tile = dark ? hsl2rgb(h, Math.min(s, .35), .13) : hsl2rgb(h, Math.min(s, .5), .985);
+  const darkTile = lum(tile) < .3;
+  if (!ink) ink = darkTile ? hsl2rgb(h, Math.min(s, .25), .96) : hsl2rgb(h, Math.min(s, .35), .12);
+  const acc2 = s ? hsl2rgb(h, clamp(s0, .6, .9), darkTile ? .64 : .46) : darkTile ? [140, 165, 255] : [41, 82, 255];
+  const r = document.documentElement, j = c => c.map(Math.round).join(' ');
+  r.style.setProperty('--tile-rgb', j(tile));
+  r.style.setProperty('--ink-rgb', j(ink));
+  r.style.setProperty('--acc2', `rgb(${j(acc2)})`);
+  r.style.setProperty('--ta', (1 - L.ta / 100).toFixed(2));
+  r.dataset.scheme = darkTile ? 'dark' : 'light';
+  r.toggleAttribute('data-glass', !!L.blur && L.ta > 0);
+  lookUI(tile, ink);
+  const ac = autoClock();
+  if (lastAuto && ac !== lastAuto) live.forEach(o => { if (o.w.type === 'clock' && !o.w.d.pick && (o.w.d.design || 'auto') === 'auto') render(o); });
+  lastAuto = ac;
+}
+function lookUI(tile, ink) {
+  const L = S.look;
+  $('#lkTa').value = L.ta; $('#taO').textContent = L.ta + ' %';
+  $('#lkBlur').checked = !!L.blur;
+  [['#lkTile', L.tile, TILE_OPTS, tile], ['#lkInk', L.ink, INK_OPTS, ink]].forEach(([sel, v, opts, cur]) => {
+    const box = $(sel), known = opts.some(x => x[0] === v), cu = $('.ck.cu', box);
+    $$('button.ck', box).forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    cu.classList.toggle('on', !known);
+    if (!known) { cu.style.setProperty('--c', v); $('input', cu).value = v; }
+    $('.dot.au', box).style.setProperty('--c', rgb2hex(cur));
+  });
+  const auto = L.tile === 'auto' || L.ink === 'auto';
+  $('#lkHint').textContent = !auto ? '' : bgSrc === 'fallback'
+    ? 'Auto: Die Farben des Videos lassen sich nicht auslesen. Deshalb gibt es neutrale, dunkle Kacheln.'
+    : 'Auto: Kachel- und Schriftfarbe werden aus dem Hintergrund berechnet und passen sich an, wenn du ihn wechselst.';
+}
+function chips(sel, opts, key) {
+  const box = $(sel);
+  box.innerHTML = opts.map(([v, l]) => `<button type="button" class="ck" data-v="${v}">${v === 'auto' ? `<span class="dot au">${ic('wand')}</span>` : `<span class="dot" style="--c:${v}"></span>`}${l}</button>`).join('')
+    + '<label class="ck cu"><span class="dot"></span>Eigene<input type="color" class="vh" aria-label="Eigene Farbe wählen"></label>';
+  box.addEventListener('click', e => { const b = e.target.closest('button.ck'); if (b) { S.look[key] = b.dataset.v; save(); applyLook(); } });
+  $('input', box).addEventListener('input', e => { S.look[key] = e.target.value; save(); applyLook(); });
+}
+chips('#lkTile', TILE_OPTS, 'tile');
+chips('#lkInk', INK_OPTS, 'ink');
+$('#lkTa').oninput = e => { S.look.ta = +e.target.value; save(); applyLook(); };
+$('#lkBlur').onchange = e => { S.look.blur = e.target.checked; save(); applyLook(); };
+$('#lkReset').onclick = () => { S.look = { ...LOOK0 }; save(); applyLook(); toast('Kacheln passen sich wieder automatisch an.'); };
+const tabs = t => {
+  $$('.tabs button', dB).forEach(b => { b.classList.toggle('on', b.dataset.tab === t); b.setAttribute('aria-selected', b.dataset.tab === t); });
+  $$('.tabp', dB).forEach(p => { p.hidden = p.dataset.p !== t; });
+};
+$('.tabs', dB).addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) tabs(b.dataset.tab); });
+tabs('bg');
+
 $$('.dh [data-x]').forEach(b => { b.innerHTML = ic('x'); });
 $$('dialog [data-x]').forEach(b => b.addEventListener('click', ev => { ev.preventDefault(); b.closest('dialog').close(); }));
 $$('dialog').forEach(dl => dl.addEventListener('click', e => { if (e.target === dl) dl.close(); }));
 
 /* ---------- Start ---------- */
+applyLook();
 S.widgets.forEach(mount);
 empty();
 dockShow(S.dock !== false);
