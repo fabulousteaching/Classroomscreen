@@ -105,26 +105,32 @@ function parseT(str) {
   const n = p.map(Number);
   return p.length === 2 ? n[0] * 60 + n[1] : n[0] * 3600 + n[1] * 60 + n[2];
 }
+/* Große Ziffern füllen ihr Feld, ohne Balken und Knöpfe zu überdecken */
+function fitBox(o, el, chars) {
+  const fit = () => { if (!el.clientHeight) return; const n = Math.max(5, chars()); el.style.fontSize = Math.max(16, Math.min(el.clientHeight * .86, el.clientWidth * 1.45 / n)) + 'px'; };
+  const ro = new ResizeObserver(fit); ro.observe(el); o.cleanups.push(() => ro.disconnect());
+  return fit;
+}
 const ticks = new Set();
 setInterval(() => ticks.forEach(f => { try { f(); } catch (e) { console.error(e); } }), 100);
 
 /* ---------- Arbeitssymbole ---------- */
 const person = (cx, s = 1, base = 80) => `<circle cx="${cx}" cy="${base - 40 * s}" r="${10 * s}"/><path d="M${cx - 17 * s} ${base}v${-8 * s}a${17 * s} ${17 * s} 0 0 1 ${34 * s} 0v${8 * s}z"/>`;
 const SYM = [
-  { k: 'einzel', l: 'Einzelarbeit', c: '#1f4fd6', g: person(50, 1.1, 82) },
-  { k: 'partner', l: 'Partnerarbeit', c: '#1f8f55', g: person(33, .95, 80) + person(67, .95, 80) },
-  { k: 'gruppe', l: 'Gruppenarbeit', c: '#e07a10', g: `<g opacity=".7">${person(50, .8, 70)}</g>` + person(28, .85, 82) + person(72, .85, 82) },
-  { k: 'still', l: 'Leise arbeiten', c: '#e0352b', g: '<path d="M20 40h12l16-14v48L32 60H20z"/><path d="M60 38l20 24M80 38 60 62" stroke="#fff" stroke-width="7" stroke-linecap="round"/>' },
-  { k: 'fluestern', l: 'Flüstern', c: '#0e8fa3', g: '<path d="M24 40h12l16-14v48L36 60H24z"/><path d="M62 41a12 12 0 0 1 0 18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>' },
-  { k: 'melden', l: 'Melden', c: '#c2378a', g: person(44, 1, 82) + '<path d="M57 58 64 27" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="65" cy="22" r="6.5"/>' },
-  { k: 'augen', l: 'Augen nach vorne', c: '#39424f', g: '<path d="M12 50q38-36 76 0q-38 36-76 0z"/><circle cx="50" cy="50" r="13" fill="#39424f"/><circle cx="50" cy="50" r="5"/>' },
-  { k: 'pause', l: 'Pause', c: '#66768a', g: '<rect x="33" y="30" width="12" height="40" rx="4"/><rect x="55" y="30" width="12" height="40" rx="4"/>' }
+  { k: 'einzel', l: 'Einzelarbeit', c: '#2952ff', g: person(50, 1.1, 82) },
+  { k: 'partner', l: 'Partnerarbeit', c: '#12a150', g: person(33, .95, 80) + person(67, .95, 80) },
+  { k: 'gruppe', l: 'Gruppenarbeit', c: '#f08c00', g: `<g opacity=".7">${person(50, .8, 70)}</g>` + person(28, .85, 82) + person(72, .85, 82) },
+  { k: 'still', l: 'Leise arbeiten', c: '#f0433a', g: '<path d="M20 40h12l16-14v48L32 60H20z"/><path d="M60 38l20 24M80 38 60 62" stroke="#fff" stroke-width="7" stroke-linecap="round"/>' },
+  { k: 'fluestern', l: 'Flüstern', c: '#0ea5b7', g: '<path d="M24 40h12l16-14v48L36 60H24z"/><path d="M62 41a12 12 0 0 1 0 18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>' },
+  { k: 'melden', l: 'Melden', c: '#e0316f', g: person(44, 1, 82) + '<path d="M57 58 64 27" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="65" cy="22" r="6.5"/>' },
+  { k: 'augen', l: 'Augen nach vorne', c: '#344054', g: '<path d="M12 50q38-36 76 0q-38 36-76 0z"/><circle cx="50" cy="50" r="13" fill="#344054"/><circle cx="50" cy="50" r="5"/>' },
+  { k: 'pause', l: 'Pause', c: '#667085', g: '<rect x="33" y="30" width="12" height="40" rx="4"/><rect x="55" y="30" width="12" height="40" rx="4"/>' }
 ];
-const symSvg = s => `<svg viewBox="0 0 100 100" fill="#fff" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="${s.c}"/>${s.g}</svg>`;
+const symSvg = s => `<svg viewBox="0 0 100 100" fill="#fff" aria-hidden="true"><rect width="100" height="100" rx="28" fill="${s.c}"/>${s.g}</svg>`;
 
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-const GC = ['#1f4fd6', '#e0352b', '#1f8f55', '#e07a10', '#0e8fa3', '#c2378a', '#6b7d1f', '#7a4fd6', '#a4572a', '#39424f'];
-const NOTE = { gelb: '#fff1a6', weiss: '#ffffff', blau: '#d9ebff', rosa: '#ffdbe4', gruen: '#dcf3d3' };
+const GC = ['#2952ff', '#f0433a', '#12a150', '#f08c00', '#0ea5b7', '#e0316f', '#7048e8', '#8a6d3b', '#4c6ef5', '#344054'];
+const NOTE = { gelb: '#fff3b0', weiss: '#ffffff', blau: '#dde7ff', rosa: '#ffe0e8', gruen: '#d6f5e7' };
 
 /* ---------- QR-Bibliothek (liegt in lib/) ---------- */
 let qrP = null;
@@ -138,9 +144,11 @@ const loadQR = () => qrP || (qrP = new Promise((res, rej) => {
 }));
 
 /* ---------- Werkzeuge ---------- */
+const CAT = { BLUE: '#2952ff', ORANGE: '#f08c00', VIOLET: '#7048e8', PINK: '#e0316f' };
+const DOCK = ['todo', 'timer', 'stopwatch', 'clock', 'name', 'groups', 'dice', 'ampel', 'laut', 'symbol', 'text', 'draw', 'qr'];
 const T = {
   todo: {
-    title: 'Aufgaben', dock: 'Aufgaben', w: 440, h: 420, min: [240, 200],
+    title: 'Aufgaben', dock: 'Aufgaben', c: CAT.BLUE, w: 440, h: 420, min: [240, 200],
     init: () => ({ title: 'Aufgaben', items: [], input: true }),
     mount(o) {
       const d = o.w.d;
@@ -185,7 +193,7 @@ const T = {
   },
 
   timer: {
-    title: 'Timer', dock: 'Timer', w: 360, h: 290, min: [220, 160],
+    title: 'Timer', dock: 'Timer', c: CAT.ORANGE, w: 360, h: 340, min: [220, 160],
     init: () => ({ dur: 300, left: 300, run: false, end: 0, sound: true }),
     mount(o) {
       const d = o.w.d;
@@ -194,6 +202,7 @@ const T = {
         <div class="row"><button class="btn" type="button" data-a="go"></button><button class="btn g sq" type="button" data-a="reset" aria-label="Zurücksetzen" title="Zurücksetzen">${ic('reset')}</button><button class="btn g" type="button" data-a="m" title="Eine Minute weniger">−1</button><button class="btn g" type="button" data-a="p" title="Eine Minute mehr">+1</button></div>
         <div class="row tmp">${[1, 2, 3, 5, 10, 15, 20].map(m => `<button class="chip" type="button" data-m="${m}">${m} min</button>`).join('')}</div></div>`;
       const disp = $('.tmd', o.body), bar = $('.bar i', o.body), go = $('[data-a=go]', o.body);
+      const fitD = fitBox(o, disp, () => disp.textContent.length);
       let lbl = '';
       const rem = () => d.run ? Math.max(0, (d.end - Date.now()) / 1000) : d.left;
       const upd = () => {
@@ -203,7 +212,7 @@ const T = {
           o.el.classList.add('alarm'); setTimeout(() => o.el.classList.remove('alarm'), 6000);
         }
         const r = rem(), txt = fmtT(Math.ceil(r - 0.001));
-        if (disp.textContent !== txt) { disp.textContent = txt; disp.style.setProperty('--n', Math.max(5, txt.length)); }
+        if (disp.textContent !== txt) { disp.textContent = txt; fitD(); }
         disp.classList.toggle('end', !d.run && d.left === 0 && d.dur > 0);
         disp.classList.toggle('low', d.run && r <= Math.min(60, d.dur * .1));
         bar.style.width = (d.dur ? r / d.dur * 100 : 0) + '%';
@@ -250,19 +259,20 @@ const T = {
   },
 
   stopwatch: {
-    title: 'Stoppuhr', dock: 'Stoppuhr', w: 340, h: 220, min: [220, 150],
+    title: 'Stoppuhr', dock: 'Stoppuhr', c: CAT.ORANGE, w: 340, h: 220, min: [220, 150],
     init: () => ({ run: false, start: 0, acc: 0 }),
     mount(o) {
       const d = o.w.d;
       o.body.innerHTML = `<div class="tm sw"><div class="tmd" role="timer"></div><div class="row"><button class="btn" type="button" data-a="go"></button><button class="btn g" type="button" data-a="reset">${ic('reset')}Zurück</button></div></div>`;
       const disp = $('.tmd', o.body), go = $('[data-a=go]', o.body);
-      let lbl = '';
+      let lbl = '', len = 6;
+      const fitD = fitBox(o, disp, () => len);
       const el = () => d.acc + (d.run ? Date.now() - d.start : 0);
       const upd = () => {
         const ms = el(), s = Math.floor(ms / 1000), h = Math.floor(s / 3600);
         const main = h ? `${h}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}` : `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
         const html = `<span>${main}<small>,${Math.floor(ms % 1000 / 100)}</small></span>`;
-        if (disp.innerHTML !== html) { disp.innerHTML = html; disp.style.setProperty('--n', main.length + 1); }
+        if (disp.innerHTML !== html) { disp.innerHTML = html; if (main.length + 1 !== len) { len = main.length + 1; fitD(); } }
         const l = d.run ? 'stop' : 'start';
         if (l !== lbl) { lbl = l; go.innerHTML = d.run ? ic('pause') + 'Stopp' : ic('play') + 'Start'; }
       };
@@ -277,7 +287,7 @@ const T = {
   },
 
   clock: {
-    title: 'Uhr', dock: 'Uhr', w: 330, h: 200, min: [200, 120],
+    title: 'Uhr', dock: 'Uhr', c: CAT.ORANGE, w: 330, h: 200, min: [200, 120],
     init: () => ({ mode: 'digital' }),
     mount(o) {
       const d = o.w.d;
@@ -315,7 +325,7 @@ const T = {
   },
 
   name: {
-    title: 'Zufallsname', dock: 'Zufall', w: 380, h: 300, min: [220, 160],
+    title: 'Zufallsname', dock: 'Zufall', c: CAT.VIOLET, w: 380, h: 300, min: [220, 160],
     init: () => ({ cls: S.classes[0] && S.classes[0].id, noRep: true, pool: null, cur: '' }),
     mount(o) {
       const d = o.w.d;
@@ -368,7 +378,7 @@ const T = {
   },
 
   groups: {
-    title: 'Gruppen', dock: 'Gruppen', w: 560, h: 400, min: [300, 220],
+    title: 'Gruppen', dock: 'Gruppen', c: CAT.VIOLET, w: 560, h: 400, min: [300, 220],
     init: () => ({ cls: S.classes[0] && S.classes[0].id, by: 'size', n: 4, groups: [] }),
     mount(o) {
       const d = o.w.d;
@@ -410,7 +420,7 @@ const T = {
   },
 
   ampel: {
-    title: 'Ampel', dock: 'Ampel', w: 170, h: 380, min: [130, 180],
+    title: 'Ampel', dock: 'Ampel', c: CAT.PINK, w: 170, h: 380, min: [130, 180],
     init: () => ({ on: 'green' }),
     mount(o) {
       const d = o.w.d;
@@ -423,7 +433,7 @@ const T = {
   },
 
   laut: {
-    title: 'Lautstärke', dock: 'Lärm', w: 360, h: 360, min: [230, 200],
+    title: 'Lautstärke', dock: 'Lärm', c: CAT.PINK, w: 360, h: 360, min: [230, 200],
     init: () => ({ thr: 60, sens: 50, cnt: 0 }),
     mount(o) {
       const d = o.w.d;
@@ -489,7 +499,7 @@ const T = {
   },
 
   symbol: {
-    title: 'Arbeitsform', dock: 'Symbole', w: 260, h: 300, min: [160, 170],
+    title: 'Arbeitsform', dock: 'Symbole', c: CAT.PINK, w: 260, h: 300, min: [160, 170],
     init: () => ({ k: 'partner', pick: false }),
     mount(o) {
       const d = o.w.d;
@@ -507,7 +517,7 @@ const T = {
   },
 
   dice: {
-    title: 'Würfel', dock: 'Würfel', w: 360, h: 260, min: [220, 170],
+    title: 'Würfel', dock: 'Würfel', c: CAT.VIOLET, w: 360, h: 260, min: [220, 170],
     init: () => ({ n: 2, v: [3, 5] }),
     mount(o) {
       const d = o.w.d;
@@ -548,7 +558,7 @@ const T = {
   },
 
   text: {
-    title: 'Notiz', dock: 'Text', w: 360, h: 230, min: [180, 120],
+    title: 'Notiz', dock: 'Text', c: CAT.BLUE, w: 360, h: 230, min: [180, 120],
     init: () => ({ t: '', c: 'gelb' }),
     mount(o) {
       const d = o.w.d, keys = Object.keys(NOTE);
@@ -575,10 +585,10 @@ const T = {
   },
 
   draw: {
-    title: 'Zeichnen', dock: 'Zeichnen', w: 560, h: 420, min: [300, 240],
-    init: () => ({ st: [], c: '#1b1f24', s: 1, paper: 'kariert', er: false }),
+    title: 'Zeichnen', dock: 'Zeichnen', c: CAT.BLUE, w: 560, h: 420, min: [300, 240],
+    init: () => ({ st: [], c: '#101828', s: 1, paper: 'kariert', er: false }),
     mount(o) {
-      const d = o.w.d, COLS = ['#1b1f24', '#1f4fd6', '#e0352b', '#1f8f55', '#e07a10'], SZ = [.005, .011, .024], PP = ['blanko', 'kariert', 'liniert'], PN = { blanko: 'Blanko', kariert: 'Kariert', liniert: 'Liniert' };
+      const d = o.w.d, COLS = ['#101828', '#2952ff', '#f0433a', '#12a150', '#f08c00'], SZ = [.005, .011, .024], PP = ['blanko', 'kariert', 'liniert'], PN = { blanko: 'Blanko', kariert: 'Kariert', liniert: 'Liniert' };
       o.act('grid', 'Papier wechseln: blanko, kariert, liniert', () => { d.paper = PP[(PP.indexOf(d.paper) + 1) % 3]; f.className = 'dwf ' + d.paper; save(); toast('Papier: ' + PN[d.paper]); });
       o.body.innerHTML = `<div class="dw"><div class="dwt">
           ${COLS.map(c => `<button type="button" class="pc" data-c="${c}" style="background:${c}" aria-label="Stiftfarbe"></button>`).join('')}
@@ -642,7 +652,7 @@ const T = {
   },
 
   qr: {
-    title: 'QR-Code', dock: 'QR-Code', w: 300, h: 360, min: [180, 200],
+    title: 'QR-Code', dock: 'QR-Code', c: CAT.BLUE, w: 300, h: 360, min: [180, 200],
     init: () => ({ t: '', edit: true }),
     mount(o) {
       const d = o.w.d;
@@ -671,14 +681,15 @@ const T = {
 };
 
 /* ---------- Zustand ---------- */
-const BGS = { tafel: 'linear-gradient(160deg,#2d5d4b,#1b3b30)', himmel: 'linear-gradient(180deg,#4aa3e6,#b9def7)', meer: 'linear-gradient(180deg,#0e6f8f,#083a57)', sonne: 'linear-gradient(160deg,#ffd257,#ff8f3a)', beere: 'linear-gradient(160deg,#c23b5f,#6f1a38)', wiese: 'linear-gradient(180deg,#a6dc78,#3f8f3a)', kreide: '#e4e7eb', nacht: '#171b26' };
-const BGN = { tafel: 'Tafel', himmel: 'Himmel', meer: 'Meer', sonne: 'Sonne', beere: 'Beere', wiese: 'Wiese', kreide: 'Kreide', nacht: 'Nacht' };
-const LIGHT = ['himmel', 'sonne', 'wiese', 'kreide'];
+const mesh = (base, a, b, c) => `radial-gradient(at 12% 18%,${a} 0,transparent 55%),radial-gradient(at 88% 10%,${b} 0,transparent 50%),radial-gradient(at 72% 96%,${c} 0,transparent 55%),${base}`;
+const BGS = { lagune: mesh('#0b3d4f', '#1aa3a8', '#3a6df0', '#0d6b5c'), ozean: mesh('#0b2766', '#2f6bff', '#22b8cf', '#1c3fa8'), beere: mesh('#4a0f2b', '#c2185b', '#ff6f61', '#7a1f4f'), graphit: mesh('#15171c', '#2f3644', '#3b404c', '#1e2a33'), tafel: 'linear-gradient(160deg,#2d5d4b,#1b3b30)', polar: mesh('#e8efff', '#bfd3ff', '#cdf3ea', '#e9e3ff'), pfirsich: mesh('#ffe8d9', '#ffb58c', '#ffdca8', '#ff9fb2'), sonne: mesh('#ffd166', '#ff9f43', '#ffe48f', '#ff7b54'), papier: '#eef0f3' };
+const BGN = { lagune: 'Lagune', ozean: 'Ozean', beere: 'Beere', graphit: 'Graphit', tafel: 'Tafel', polar: 'Polar', pfirsich: 'Pfirsich', sonne: 'Sonne', papier: 'Papier' };
+const LIGHT = ['polar', 'pfirsich', 'sonne', 'papier'];
 const SAMPLE = 'Ali Anna Ben Clara David Elif Emil Emma Finn Hannah Ida Jonas Lea Leon Lina Luca Mara Mia Noah Paul Sofia Tim Yusuf Zoe'.split(' ');
 
 function defaults() {
   const vw = innerWidth, vh = innerHeight - 90;
-  const st = { v: 1, widgets: [], z: 0, classes: [{ id: uid(), name: 'Beispielklasse 4a', names: SAMPLE }], bg: { kind: 'color', color: 'tafel', yt: null, dim: 0, zoom: 115 }, dock: true };
+  const st = { v: 1, widgets: [], z: 0, classes: [{ id: uid(), name: 'Beispielklasse 4a', names: SAMPLE }], bg: { kind: 'color', color: 'lagune', yt: null, dim: 0, zoom: 115 }, dock: true };
   const W = (type, x, y, w, h, d) => st.widgets.push({ id: uid(), type, x, y, w, h, z: ++st.z, d });
   const tw = clamp(Math.round(vw * .36), 300, 500), rw = 340, rx = vw - rw - 24;
   W('todo', 24, 24, tw, clamp(vh - 48, 260, 480), { title: 'Heute in Mathe', input: true, items: [
@@ -688,7 +699,7 @@ function defaults() {
     { t: 'Wer fertig ist: Knobelkartei', done: false }] });
   if (rx - (24 + tw) > 290) W('symbol', 24 + tw + 24, 24, 250, 290, { k: 'partner', pick: false });
   W('clock', Math.max(24, rx), 24, rw, 190, { mode: 'digital' });
-  W('timer', Math.max(24, rx), 238, rw, 290, { dur: 900, left: 900, run: false, end: 0, sound: true });
+  W('timer', Math.max(24, rx), 238, rw, 340, { dur: 900, left: 900, run: false, end: 0, sound: true });
   return st;
 }
 function load() {
@@ -696,7 +707,7 @@ function load() {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && s.v === 1 && Array.isArray(s.widgets)) {
       if (!Array.isArray(s.classes) || !s.classes.length) s.classes = [{ id: uid(), name: 'Meine Klasse', names: [] }];
-      s.bg = Object.assign({ kind: 'color', color: 'tafel', yt: null, dim: 0, zoom: 115 }, s.bg);
+      s.bg = Object.assign({ kind: 'color', color: 'lagune', yt: null, dim: 0, zoom: 115 }, s.bg);
       s.widgets = s.widgets.filter(w => T[w.type] && w.d);
       return s;
     }
@@ -753,7 +764,8 @@ function mount(w) {
   const t = T[w.type];
   const el = document.createElement('section');
   el.className = 'w w-' + w.type; el.dataset.id = w.id; el.setAttribute('aria-label', t.title);
-  el.innerHTML = `<div class="wh"><span class="wt">${esc(t.title)}</span><span class="wa"></span><button class="ib" type="button" data-a="close" title="Schließen" aria-label="${esc(t.title)} schließen">${ic('x')}</button></div><div class="wb"></div><div class="wr" title="Größe ändern"></div>`;
+  el.style.setProperty('--tc', t.c);
+  el.innerHTML = `<div class="wh"><span class="wic">${ic(w.type)}</span><span class="wt">${esc(t.title)}</span><span class="wa"></span><button class="ib" type="button" data-a="close" title="Schließen" aria-label="${esc(t.title)} schließen">${ic('x')}</button></div><div class="wb"></div><div class="wr" title="Größe ändern"></div>`;
   board.append(el);
   const o = { el, w, body: $('.wb', el), acts: $('.wa', el), cleanups: [] };
   o.act = (icon, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ib'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = ic(icon); b.onclick = fn; o.acts.append(b); return b; };
@@ -803,13 +815,14 @@ const empty = () => { $('#empty').hidden = S.widgets.length > 0; };
 addEventListener('resize', () => live.forEach(o => { fit(o.w); place(o); }));
 
 /* ---------- Werkzeugleiste ---------- */
-$('#tools').innerHTML = Object.entries(T).map(([k, t]) => `<button class="db" type="button" data-t="${k}" title="${esc(t.title)} hinzufügen">${ic(k)}${esc(t.dock)}</button>`).join('');
+const tile = n => `<span class="dt">${ic(n)}</span>`;
+$('#tools').innerHTML = DOCK.map(k => `<button class="db" type="button" data-t="${k}" style="--tc:${T[k].c}" title="${esc(T[k].title)} hinzufügen">${tile(k)}${esc(T[k].dock)}</button>`).join('');
 $('#tools').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) addWidget(b.dataset.t); });
-$('#bBg').innerHTML = ic('bg') + 'Hintergrund';
-$('#bCls').innerHTML = ic('classes') + 'Klassen';
-$('#bHide').innerHTML = ic('hide') + 'Ausblenden';
+$('#bBg').innerHTML = tile('bg') + 'Hintergrund';
+$('#bCls').innerHTML = tile('classes') + 'Klassen';
+$('#bHide').innerHTML = tile('hide') + 'Ausblenden';
 $('#dockTab').innerHTML = ic('show');
-const fsBtn = () => { $('#bFs').innerHTML = document.fullscreenElement ? ic('unfull') + 'Verlassen' : ic('full') + 'Vollbild'; };
+const fsBtn = () => { $('#bFs').innerHTML = document.fullscreenElement ? tile('unfull') + 'Verlassen' : tile('full') + 'Vollbild'; };
 fsBtn();
 function toggleFs() {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -863,7 +876,7 @@ let yt = null, objURL = null, token = 0, ytApi = null;
 function look() {
   const b = S.bg, r = document.documentElement.style;
   r.setProperty('--dim', b.dim / 100); r.setProperty('--zoom', b.zoom / 100);
-  $('#bg').style.background = BGS[b.color] || BGS.tafel;
+  $('#bg').style.background = BGS[b.color] || BGS.lagune;
   $('#bgDim').value = b.dim; $('#dimO').textContent = b.dim + ' %';
   $('#bgZoom').value = b.zoom; $('#zoomO').textContent = b.zoom + ' %';
   $$('#swatches button').forEach(x => x.classList.toggle('on', b.kind === 'color' && x.dataset.k === b.color));
@@ -979,7 +992,7 @@ function vidBtn() {
   const b = $('#bVid'), hasVid = (S.bg.kind === 'yt' && S.bg.yt) || !!$('video', media);
   b.hidden = !hasVid; if (!hasVid) return;
   const p = playing();
-  b.innerHTML = p === false ? ic('play') + 'Video an' : ic('pause') + 'Video Pause';
+  b.innerHTML = p === false ? tile('play') + 'Video an' : tile('pause') + 'Video Pause';
 }
 $('#bVid').onclick = () => {
   const p = playing();
