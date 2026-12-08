@@ -30,6 +30,7 @@ Rechts in der Leiste: **Meine To-dos**, **Design** (Hintergrund und Kacheln), **
 Der Stundenplan ist mit deinem Plan der 5. Klasse vorausgefüllt (Zeiten, Fächer, Halbklassen am Freitag, Hallen H1/H2).
 
 - **Heute**: jede Lektion mit Zeit, Fach und einem Feld „Was machen wir?“. Das Feld anklicken und hineinschreiben. Der Text gilt nur für diesen Tag. Die laufende Lektion ist hervorgehoben, vergangene sind blasser. Mit ‹ › blätterst du zum vorigen oder nächsten Schultag.
+- **Freie Lektionen**: Leere Lektionen vor der ersten und nach der letzten Lektion des Tages werden ausgeblendet, z. B. der freie Mittwochnachmittag. Fährst du mit der Maus über das Fenster, erscheint unten „Leere Lektionen zeigen“, damit du dort trotzdem ein Fach eintragen kannst.
 - **Fach wählen**: Ein leeres Feld (+) oder ein Fach anklicken. Dann wählst du, ob die Änderung **nur für diesen Tag** gilt (z. B. Ausfall oder Stellvertretung) oder **jede Woche**. Dazu gibt es „Halbklassen“ für zwei Fächer gleichzeitig, einen Zusatz wie „H1“ und die violette Markierung.
 - **Woche**: Das Raster-Symbol oben wechselt zur Wochenansicht Montag bis Freitag. Ein Klick auf ein Feld ändert den Wochenplan.
 - **Bearbeiten**: Das Regler-Symbol öffnet Titel, Lektionszeiten, Pausen und die Fächerliste mit Farben und Kurzformen.

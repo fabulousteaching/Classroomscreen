@@ -1340,20 +1340,26 @@ function dayRows() {
 function planDay(o) {
   let dt = o.dt || today0();
   const isToday = dkey(dt) === dkey(today0()) && dkey(new Date()) === dkey(dt);
-  const rows = dayRows();
+  /* Leere Lektionen vor der ersten und nach der letzten Lektion des Tages ausblenden (z. B. freier Nachmittag) */
+  const all = dayRows(), has = all.map(p => !p.brk && !!cellFor(dt, p.id));
+  const fi = has.indexOf(true), la = has.lastIndexOf(true);
+  const hiddenN = fi < 0 ? 0 : all.filter((p, i) => !p.brk && (i < fi || i > la)).length;
+  const rows = o.showAll || fi < 0 ? all : all.slice(fi, la + 1);
   o.body.innerHTML = `<div class="sp"><div class="sph"><div><b class="spd">${WD[dt.getDay()]}</b><span class="spdt">${DMF.format(dt)}${isToday ? ', heute' : ''}</span></div>
       <div class="spn"><button type="button" data-a="prev" aria-label="Vorheriger Schultag">‹</button>${isToday ? '' : '<button type="button" data-a="today">Heute</button>'}<button type="button" data-a="next" aria-label="Nächster Schultag">›</button></div></div>
     <ol class="spl">${rows.map(p => p.brk
       ? `<li class="sbk"><span>${esc(p.brk)}</span><small>${esc(p.from)}–${esc(p.to)}</small></li>`
-      : (c => `<li class="spr${c ? '' : ' empty'}" data-p="${esc(p.id)}"><span class="spt"><b>${esc(p.from)}</b><small>${esc(p.to)}</small></span><button class="spb" type="button" data-a="pick" title="Fach wählen">${chipHtml(c)}</button><span class="spx" data-ph="Was machen wir?"></span><i class="spg"></i></li>`)(cellFor(dt, p.id))).join('')}</ol></div>`;
+      : (c => `<li class="spr${c ? '' : ' empty'}" data-p="${esc(p.id)}"><span class="spt"><b>${esc(p.from)}</b><small>${esc(p.to)}</small></span><button class="spb" type="button" data-a="pick" title="Fach wählen">${chipHtml(c)}</button><span class="spx" data-ph="Was machen wir?"></span><i class="spg"></i></li>`)(cellFor(dt, p.id))).join('')}</ol>
+    ${hiddenN ? `<button class="lnk spm" type="button" data-a="all">${o.showAll ? 'Leere Lektionen ausblenden' : `Leere Lektionen zeigen (${hiddenN})`}</button>` : ''}</div>`;
   const key = dkey(dt), dd = S.plan.days[key] || {};
   $$('.spx', o.body).forEach(x => { editable(x); x.textContent = (dd.txt || {})[x.closest('li').dataset.p] || ''; });
   o.body.addEventListener('click', e => {
     const b = e.target.closest('button[data-a]'); if (!b) return;
     const a = b.dataset.a;
-    if (a === 'prev') { o.dt = schoolDay(dt, -1); o.re(); }
-    if (a === 'next') { o.dt = schoolDay(dt, 1); o.re(); }
-    if (a === 'today') { o.dt = null; o.re(); }
+    if (a === 'prev') { o.dt = schoolDay(dt, -1); o.showAll = false; o.re(); }
+    if (a === 'next') { o.dt = schoolDay(dt, 1); o.showAll = false; o.re(); }
+    if (a === 'today') { o.dt = null; o.showAll = false; o.re(); }
+    if (a === 'all') { o.showAll = !o.showAll; o.re(); }
     if (a === 'pick') openPick(b, { wd: dt.getDay(), pid: b.closest('li').dataset.p, date: key, dt });
   });
   o.body.addEventListener('input', e => {
