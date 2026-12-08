@@ -71,6 +71,7 @@ const P = {
   check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
   shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
   grid: '<path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><rect x="3" y="3" width="18" height="18" rx="2"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17.5h3"/>',
   clip: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6M9 18h3"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff: '<path d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
@@ -257,7 +258,7 @@ const loadQR = () => qrP || (qrP = new Promise((res, rej) => {
 
 /* ---------- Werkzeuge ---------- */
 const CAT = { BLUE: '#2952ff', ORANGE: '#f08c00', VIOLET: '#7048e8', PINK: '#e0316f' };
-const DOCK = ['todo', 'timer', 'stopwatch', 'clock', 'name', 'groups', 'dice', 'ampel', 'laut', 'symbol', 'text', 'draw', 'qr'];
+const DOCK = ['todo', 'plan', 'timer', 'stopwatch', 'clock', 'name', 'groups', 'dice', 'ampel', 'laut', 'symbol', 'text', 'draw', 'qr'];
 const T = {
   todo: {
     title: 'Aufgaben', dock: 'Aufgaben', c: CAT.BLUE, w: 440, h: 420, min: [240, 200],
@@ -752,6 +753,20 @@ const T = {
     }
   },
 
+  plan: {
+    title: 'Stundenplan', dock: 'Stundenplan', icon: 'cal', c: CAT.ORANGE, w: 620, h: 620, min: [320, 260],
+    init: () => ({ view: 'day' }),
+    mount(o) {
+      const d = o.w.d;
+      $('.wt', o.el).textContent = S.plan.title || 'Stundenplan';
+      const vb = o.act(d.view === 'week' ? 'cal' : 'grid', d.view === 'week' ? 'Tagesansicht' : 'Wochenansicht', () => { d.view = d.view === 'week' ? 'day' : 'week'; save(); o.re(); });
+      vb.classList.toggle('on', d.view === 'week');
+      o.act('sliders', 'Zeiten und Fächer bearbeiten', () => openPlan());
+      if (d.view === 'week') return planWeek(o);
+      planDay(o);
+    }
+  },
+
   qr: {
     title: 'QR-Code', dock: 'QR-Code', c: CAT.BLUE, w: 300, h: 360, min: [180, 200],
     init: () => ({ t: '', edit: true }),
@@ -793,7 +808,7 @@ const SAMPLE = 'Ali Anna Ben Clara David Elif Emil Emma Finn Hannah Ida Jonas Le
 const LOOK0 = { tile: 'auto', ink: 'auto', ta: 15, blur: true };
 function defaults() {
   const vw = innerWidth, vh = innerHeight - 90;
-  const st = { v: 1, widgets: [], z: 0, classes: [{ id: uid(), name: 'Beispielklasse 4a', names: SAMPLE }], bg: { kind: 'color', color: 'lagune', yt: null, dim: 0, zoom: 115 }, look: { ...LOOK0 }, dock: true, lpPriv: false, lp: [
+  const st = { v: 1, widgets: [], z: 0, classes: [{ id: uid(), name: 'Beispielklasse 4a', names: SAMPLE }], bg: { kind: 'color', color: 'lagune', yt: null, dim: 0, zoom: 115 }, look: { ...LOOK0 }, dock: true, plan: PLAN0(), lpPriv: false, lp: [
     { t: 'Kopien fürs Arbeitsblatt holen', done: false, star: true },
     { t: 'Elternbrief Schulreise verteilen', done: false },
     { t: 'Hefte Nr. 3 korrigieren', done: false }] };
@@ -874,7 +889,7 @@ function mount(w) {
   const el = document.createElement('section');
   el.className = 'w w-' + w.type; el.dataset.id = w.id; el.setAttribute('aria-label', t.title);
   el.style.setProperty('--tc', t.c);
-  el.innerHTML = `<div class="wh"><span class="wic">${ic(w.type)}</span><span class="wt">${esc(t.title)}</span><span class="wa"></span><button class="ib" type="button" data-a="close" title="Schließen" aria-label="${esc(t.title)} schließen">${ic('x')}</button></div><div class="wb"></div><div class="wr" title="Größe ändern"></div>`;
+  el.innerHTML = `<div class="wh"><span class="wic">${ic(t.icon || w.type)}</span><span class="wt">${esc(t.title)}</span><span class="wa"></span><button class="ib" type="button" data-a="close" title="Schließen" aria-label="${esc(t.title)} schließen">${ic('x')}</button></div><div class="wb"></div><div class="wr" title="Größe ändern"></div>`;
   board.append(el);
   const o = { el, w, body: $('.wb', el), acts: $('.wa', el), cleanups: [] };
   o.act = (icon, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ib'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = ic(icon); b.onclick = fn; o.acts.append(b); return b; };
@@ -925,7 +940,7 @@ addEventListener('resize', () => live.forEach(o => { fit(o.w); place(o); }));
 
 /* ---------- Werkzeugleiste ---------- */
 const tile = n => `<span class="dt">${ic(n)}</span>`;
-$('#tools').innerHTML = DOCK.map(k => `<button class="db" type="button" data-t="${k}" style="--tc:${T[k].c}" title="${esc(T[k].title)} hinzufügen">${tile(k)}${esc(T[k].dock)}</button>`).join('');
+$('#tools').innerHTML = DOCK.map(k => `<button class="db" type="button" data-t="${k}" style="--tc:${T[k].c}" title="${esc(T[k].title)} hinzufügen">${tile(T[k].icon || k)}${esc(T[k].dock)}</button>`).join('');
 $('#tools').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) addWidget(b.dataset.t); });
 $('#bBg').innerHTML = tile('palette') + 'Design';
 $('#bBg').title = 'Hintergrund, Kacheln und Farben';
@@ -945,6 +960,7 @@ const dockShow = v => { S.dock = v; $('#dock').hidden = !v; $('#dockTab').hidden
 $('#bHide').onclick = () => { dockShow(false); toast('Leiste ausgeblendet. Unten rechts holst du sie zurück.'); };
 $('#dockTab').onclick = () => dockShow(true);
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#pop').hidden) { closePop(); return; }
   if (e.key === 'Escape' && lpEl.classList.contains('open') && !document.querySelector('dialog[open]')) { lpOpen(false); return; }
   if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1235,6 +1251,238 @@ tabs('bg');
 $$('.dh [data-x]').forEach(b => { b.innerHTML = ic('x'); });
 $$('dialog [data-x]').forEach(b => b.addEventListener('click', ev => { ev.preventDefault(); b.closest('dialog').close(); }));
 $$('dialog').forEach(dl => dl.addEventListener('click', e => { if (e.target === dl) dl.close(); }));
+
+/* ---------- Stundenplan ---------- */
+function PLAN0() {
+  const C = (s, z, m) => Object.assign({ s: Array.isArray(s) ? s : [s] }, z ? { z } : {}, m ? { m: true } : {});
+  return {
+    title: '5. Klasse Bertschi',
+    periods: [
+      { id: 'p1', from: '07:30', to: '08:15' }, { id: 'p2', from: '08:20', to: '09:05' }, { id: 'p3', from: '09:10', to: '09:55' },
+      { id: 'p4', from: '10:20', to: '11:05' }, { id: 'p5', from: '11:10', to: '11:55' },
+      { id: 'b1', from: '11:55', to: '13:45', brk: 'Mittag' },
+      { id: 'p6', from: '13:45', to: '14:30' }, { id: 'p7', from: '14:40', to: '15:25' }, { id: 'p8', from: '15:35', to: '16:20' }],
+    subjects: [
+      { n: 'Deutsch', k: 'D', c: '#2952ff' }, { n: 'Mathe', k: 'M', c: '#f08c00' }, { n: 'Englisch', k: 'E', c: '#e0316f' },
+      { n: 'Französisch', k: 'F', c: '#7048e8' }, { n: 'NMG', k: 'NMG', c: '#12a150' }, { n: 'M+I', k: 'M+I', c: '#0ea5b7' },
+      { n: 'TTG', k: 'TTG', c: '#a4572a' }, { n: 'Zeichnen', k: 'BG', c: '#f03e3e' }, { n: 'Musik', k: 'Mu', c: '#ae3ec9' },
+      { n: 'Sport', k: 'Sp', c: '#f2c200' }, { n: 'RKE', k: 'RKE', c: '#5c7cfa' }, { n: 'Atelier', k: 'At', c: '#868e96' },
+      { n: 'Voci-Stunde', k: 'Voci', c: '#66a80f' }],
+    week: {
+      1: { p2: C('Voci-Stunde'), p3: C('Musik'), p4: C('Mathe'), p5: C('NMG'), p6: C('Sport', 'H1'), p7: C('Sport', 'H1'), p8: C('Deutsch') },
+      2: { p2: C('Zeichnen'), p3: C('Zeichnen'), p4: C('Mathe'), p5: C('Deutsch'), p6: C('Französisch', 0, 1), p7: C('RKE', 0, 1) },
+      3: { p1: C('Deutsch'), p2: C('M+I'), p3: C('Englisch'), p4: C('Mathe'), p5: C('Mathe') },
+      4: { p2: C('Sport', 'H2'), p3: C('Musik'), p4: C('NMG'), p5: C('NMG'), p6: C('Atelier'), p7: C('Atelier') },
+      5: { p2: C(['Mathe', 'TTG']), p3: C(['Englisch', 'TTG']), p4: C(['TTG', 'Mathe']), p5: C(['TTG', 'Englisch']), p6: C('Französisch', 0, 1), p7: C('Deutsch', 0, 1) }
+    },
+    days: {}
+  };
+}
+const dkey = dt => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+function planFix(p) {
+  if (!p || !Array.isArray(p.periods) || !Array.isArray(p.subjects)) return PLAN0();
+  p.week = p.week || {}; p.days = p.days || {};
+  const old = new Date(); old.setDate(old.getDate() - 60); const ok = dkey(old);
+  Object.keys(p.days).forEach(k => { if (k < ok) delete p.days[k]; });
+  return p;
+}
+if (!S.plan) S.plan = PLAN0(); else S.plan = planFix(S.plan);
+const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const DMF = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' });
+const mins = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : 0; };
+const parseHM = v => { const m = /^(\d{1,2})[:.h]?(\d{2})$/.exec(String(v).replace(/\s/g, '')); return m && +m[1] < 24 && +m[2] < 60 ? `${pad(+m[1])}:${pad(+m[2])}` : null; };
+const okColor = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#667085';
+const subj = n => S.plan.subjects.find(x => x.n === n) || { n, k: n, c: '#667085' };
+const onColor = c => lum(hex2rgb(c)) > .42 ? '#101828' : '#fff';
+const schoolDay = (dt, dir) => { const x = new Date(dt); do { x.setDate(x.getDate() + dir); } while (x.getDay() === 0 || x.getDay() === 6); return x; };
+const today0 = () => { const t = new Date(); t.setHours(12, 0, 0, 0); return (t.getDay() === 0 || t.getDay() === 6) ? schoolDay(t, 1) : t; };
+function cellFor(dt, pid) {
+  const dd = S.plan.days[dkey(dt)];
+  if (dd && dd.sub && pid in dd.sub) return dd.sub[pid];
+  return (S.plan.week[dt.getDay()] || {})[pid] || null;
+}
+function chipHtml(cell, short) {
+  if (!cell || !cell.s || !cell.s.length) return '<span class="sp0" aria-label="Fach wählen">+</span>';
+  const two = cell.s.length > 1;
+  return `<span class="sps${cell.m ? ' mk' : ''}">${cell.s.map(n => { const x = subj(n), c = okColor(x.c); return `<span class="spc" style="--sc:${c};color:${onColor(c)}">${esc(two || short ? x.k || x.n : x.n)}</span>`; }).join('')}${cell.z ? `<sup>${esc(cell.z)}</sup>` : ''}</span>`;
+}
+/* Pausen zwischen Lektionen (ab 15 Minuten) automatisch anzeigen */
+function dayRows() {
+  const P = [...S.plan.periods].sort((a, b) => mins(a.from) - mins(b.from)), rows = [];
+  P.forEach((p, i) => {
+    const prev = P[i - 1];
+    if (prev && !p.brk && !prev.brk && mins(p.from) - mins(prev.to) >= 15) rows.push({ id: 'gap' + i, from: prev.to, to: p.from, brk: 'Pause', auto: true });
+    rows.push(p);
+  });
+  return rows;
+}
+function planDay(o) {
+  let dt = o.dt || today0();
+  const isToday = dkey(dt) === dkey(today0()) && dkey(new Date()) === dkey(dt);
+  const rows = dayRows();
+  o.body.innerHTML = `<div class="sp"><div class="sph"><div><b class="spd">${WD[dt.getDay()]}</b><span class="spdt">${DMF.format(dt)}${isToday ? ', heute' : ''}</span></div>
+      <div class="spn"><button type="button" data-a="prev" aria-label="Vorheriger Schultag">‹</button>${isToday ? '' : '<button type="button" data-a="today">Heute</button>'}<button type="button" data-a="next" aria-label="Nächster Schultag">›</button></div></div>
+    <ol class="spl">${rows.map(p => p.brk
+      ? `<li class="sbk"><span>${esc(p.brk)}</span><small>${esc(p.from)}–${esc(p.to)}</small></li>`
+      : (c => `<li class="spr${c ? '' : ' empty'}" data-p="${esc(p.id)}"><span class="spt"><b>${esc(p.from)}</b><small>${esc(p.to)}</small></span><button class="spb" type="button" data-a="pick" title="Fach wählen">${chipHtml(c)}</button><span class="spx" data-ph="Was machen wir?"></span><i class="spg"></i></li>`)(cellFor(dt, p.id))).join('')}</ol></div>`;
+  const key = dkey(dt), dd = S.plan.days[key] || {};
+  $$('.spx', o.body).forEach(x => { editable(x); x.textContent = (dd.txt || {})[x.closest('li').dataset.p] || ''; });
+  o.body.addEventListener('click', e => {
+    const b = e.target.closest('button[data-a]'); if (!b) return;
+    const a = b.dataset.a;
+    if (a === 'prev') { o.dt = schoolDay(dt, -1); o.re(); }
+    if (a === 'next') { o.dt = schoolDay(dt, 1); o.re(); }
+    if (a === 'today') { o.dt = null; o.re(); }
+    if (a === 'pick') openPick(b, { wd: dt.getDay(), pid: b.closest('li').dataset.p, date: key, dt });
+  });
+  o.body.addEventListener('input', e => {
+    const x = e.target.closest('.spx'); if (!x) return;
+    const D = S.plan.days[key] = S.plan.days[key] || {}; D.txt = D.txt || {};
+    const v = x.textContent; if (v.trim()) D.txt[x.closest('li').dataset.p] = v; else delete D.txt[x.closest('li').dataset.p];
+    save();
+  });
+  o.body.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.spx')) { e.preventDefault(); e.target.blur(); } });
+  if (!isToday) return;
+  let lastM = -1;
+  o.tick(() => {
+    const now = new Date(), m = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    if (Math.floor(m * 6) === lastM) return; lastM = Math.floor(m * 6);
+    $$('.spr', o.body).forEach(li => {
+      const p = S.plan.periods.find(x => x.id === li.dataset.p); if (!p) return;
+      const a = mins(p.from), z = mins(p.to), on = m >= a && m < z;
+      li.classList.toggle('now', on); li.classList.toggle('past', m >= z);
+      $('.spg', li).style.width = on ? ((m - a) / (z - a) * 100).toFixed(1) + '%' : '0';
+    });
+  });
+}
+function planWeek(o) {
+  const P = [...S.plan.periods].sort((a, b) => mins(a.from) - mins(b.from)), td = new Date().getDay();
+  const days = [1, 2, 3, 4, 5], SH = ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr'];
+  o.body.innerHTML = `<div class="spw" style="grid-template-rows:auto ${P.map(p => p.brk ? 'auto' : 'minmax(2.1em,1fr)').join(' ')}">
+    <span></span>${days.map(x => `<span class="wh2${x === td ? ' td' : ''}">${SH[x]}</span>`).join('')}
+    ${P.map(p => p.brk ? `<span class="wb2">${esc(p.brk)}</span>`
+      : `<span class="wt2"><b>${esc(p.from)}</b><small>${esc(p.to)}</small></span>${days.map(x => `<button class="wc" type="button" data-wd="${x}" data-p="${esc(p.id)}" title="${WD[x]}, ${esc(p.from)}">${chipHtml((S.plan.week[x] || {})[p.id])}</button>`).join('')}`).join('')}</div>`;
+  o.body.addEventListener('click', e => { const b = e.target.closest('button.wc'); if (b) openPick(b, { wd: +b.dataset.wd, pid: b.dataset.p, date: null }); });
+}
+
+/* Fächer-Auswahl: erscheint direkt am angeklickten Feld */
+const popEl = $('#pop');
+let popCtx = null;
+function closePop() { popEl.hidden = true; popCtx = null; document.removeEventListener('pointerdown', popAway, true); }
+function popAway(e) { if (!popEl.contains(e.target) && !e.target.closest('.spb,.wc')) closePop(); }
+function openPick(anchor, ctx, keep) {
+  const tpl = (S.plan.week[ctx.wd] || {})[ctx.pid] || null;
+  const dd = ctx.date && S.plan.days[ctx.date];
+  ctx.over = !!(dd && dd.sub && ctx.pid in dd.sub);
+  const cur = ctx.date ? cellFor(ctx.dt, ctx.pid) : tpl;
+  if (!keep) {
+    ctx.scope = ctx.date ? (tpl || ctx.over ? 'day' : 'week') : 'week';
+    ctx.sel = cur && cur.s ? [...cur.s] : [];
+    ctx.split = ctx.sel.length > 1;
+  }
+  popCtx = ctx;
+  const p = S.plan.periods.find(x => x.id === ctx.pid) || {};
+  popEl.innerHTML = `<div class="poph"><b id="popT">${WD[ctx.wd]}, ${esc(p.from || '')}–${esc(p.to || '')}</b><button class="ib show" type="button" data-a="x" aria-label="Schließen">${ic('x')}</button></div>
+    ${ctx.date ? `<div class="seg popsc"><button type="button" data-sc="day">Nur ${ctx.dt ? esc(DMF.format(ctx.dt)) : 'heute'}</button><button type="button" data-sc="week">Jeden ${WD[ctx.wd]}</button></div>` : ''}
+    <div class="popg">${S.plan.subjects.map(x => { const c = okColor(x.c); return `<button type="button" data-s="${esc(x.n)}" style="--sc:${c};--fc:${onColor(c)}">${esc(x.n)}</button>`; }).join('')}</div>
+    <form class="popo" data-f="new"><input class="in" type="text" placeholder="Anderes Fach eintippen …" aria-label="Anderes Fach" autocomplete="off"><button class="btn g sq" type="submit" aria-label="Fach hinzufügen">${ic('plus')}</button></form>
+    <label class="cb"><input type="checkbox" data-c="split"${ctx.split ? ' checked' : ''}>Halbklassen: zwei Fächer gleichzeitig</label>
+    <div class="popo"><input class="in" type="text" data-c="z" value="${esc(cur && cur.z || '')}" placeholder="Zusatz, z. B. H1" aria-label="Zusatz" autocomplete="off"><label class="cb"><input type="checkbox" data-c="m"${cur && cur.m ? ' checked' : ''}>violett markieren</label></div>
+    <div class="frm sb"><span class="frm"><button class="btn g" type="button" data-a="clear">Leer</button>${ctx.over ? '<button class="lnk" type="button" data-a="reset">wie jede Woche</button>' : ''}</span><button class="btn" type="button" data-a="ok">Fertig</button></div>`;
+  const paint = () => {
+    $$('.popg button', popEl).forEach(b => { const i = ctx.sel.indexOf(b.dataset.s); b.classList.toggle('on', i >= 0); b.dataset.n = ctx.split && i >= 0 ? (i ? 'B' : 'A') : ''; });
+    $$('.popsc button', popEl).forEach(b => b.classList.toggle('on', b.dataset.sc === ctx.scope));
+  };
+  paint();
+  popEl.hidden = false;
+  const r = anchor.getBoundingClientRect(), W = popEl.offsetWidth, H = popEl.offsetHeight;
+  let x = r.left, y = r.bottom + 8;
+  if (y + H > innerHeight - 8) y = Math.max(8, r.top - H - 8);
+  x = clamp(x, 8, innerWidth - W - 8);
+  popEl.style.left = x + 'px'; popEl.style.top = y + 'px';
+  setTimeout(() => document.addEventListener('pointerdown', popAway, true), 0);
+  const done = cell => { setCell(ctx, cell); closePop(); };
+  const make = () => ctx.sel.length ? Object.assign({ s: ctx.sel.slice(0, 2) }, $('[data-c=z]', popEl).value.trim() ? { z: $('[data-c=z]', popEl).value.trim().slice(0, 12) } : {}, $('[data-c=m]', popEl).checked ? { m: true } : {}) : null;
+  popEl.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.sc) { ctx.scope = b.dataset.sc; paint(); return; }
+    if (b.dataset.s) {
+      const n = b.dataset.s;
+      if (!ctx.split) { ctx.sel = [n]; done(make()); return; }
+      const i = ctx.sel.indexOf(n);
+      if (i >= 0) ctx.sel.splice(i, 1); else ctx.sel = [...ctx.sel, n].slice(-2);
+      paint(); return;
+    }
+    const a = b.dataset.a;
+    if (a === 'x') closePop();
+    if (a === 'clear') done(null);
+    if (a === 'ok') done(make());
+    if (a === 'reset') { delete S.plan.days[ctx.date].sub[ctx.pid]; save(); rerender(['plan']); closePop(); }
+  };
+  $('[data-c=split]', popEl).onchange = e => { ctx.split = e.target.checked; if (!ctx.split) ctx.sel = ctx.sel.slice(0, 1); paint(); };
+  $('[data-f=new]', popEl).onsubmit = e => {
+    e.preventDefault();
+    const n = $('input', e.target).value.trim().slice(0, 30); if (!n) return;
+    if (!S.plan.subjects.some(x => x.n === n)) S.plan.subjects.push({ n, k: n.slice(0, 4), c: GC[S.plan.subjects.length % GC.length] });
+    if (ctx.split) { ctx.sel = [...ctx.sel.filter(x => x !== n), n].slice(-2); save(); openPick(anchor, ctx, true); return; }
+    ctx.sel = [n]; done(make());
+  };
+}
+function setCell(ctx, cell) {
+  const P = S.plan;
+  if (ctx.scope === 'week') {
+    const w = P.week[ctx.wd] = P.week[ctx.wd] || {};
+    if (cell) w[ctx.pid] = cell; else delete w[ctx.pid];
+    const dd = ctx.date && P.days[ctx.date]; if (dd && dd.sub) delete dd.sub[ctx.pid];
+  } else {
+    const dd = P.days[ctx.date] = P.days[ctx.date] || {}; dd.sub = dd.sub || {};
+    dd.sub[ctx.pid] = cell;
+  }
+  save(); rerender(['plan']);
+}
+
+/* Zeiten und Fächer bearbeiten */
+const dP = $('#dlgP');
+function openPlan() { closePop(); fillPlan(); dP.showModal(); }
+function fillPlan() {
+  const P = S.plan;
+  $('#pTitle').value = P.title || '';
+  $('#pPer').innerHTML = P.periods.map((p, i) => `<div class="prow" data-i="${i}"><input class="in tm2" type="text" inputmode="numeric" data-k="from" value="${esc(p.from)}" maxlength="5" aria-label="Beginn, z. B. 07:30"><span>–</span><input class="in tm2" type="text" inputmode="numeric" data-k="to" value="${esc(p.to)}" maxlength="5" aria-label="Ende, z. B. 08:15">${p.brk ? `<input class="in" type="text" data-k="brk" value="${esc(p.brk)}" aria-label="Name der Pause">` : '<span class="plab">Lektion</span>'}<button class="mb" type="button" data-a="del" aria-label="Entfernen">${ic('trash')}</button></div>`).join('');
+  $('#pSub').innerHTML = P.subjects.map((x, i) => `<div class="prow" data-i="${i}"><input class="clr" type="color" data-k="c" value="${okColor(x.c)}" aria-label="Farbe"><input class="in" type="text" data-k="n" value="${esc(x.n)}" aria-label="Fach"><input class="in kz" type="text" data-k="k" value="${esc(x.k || '')}" maxlength="5" aria-label="Kurzform"><button class="mb" type="button" data-a="del" aria-label="Entfernen">${ic('trash')}</button></div>`).join('');
+}
+function renameSubject(a, b) {
+  const fix = c => { if (c && c.s) c.s = c.s.map(x => x === a ? b : x); };
+  Object.values(S.plan.week).forEach(w => Object.values(w).forEach(fix));
+  Object.values(S.plan.days).forEach(dd => dd.sub && Object.values(dd.sub).forEach(fix));
+}
+$('#pTitle').oninput = e => { S.plan.title = e.target.value; save(); };
+$('#pPer').addEventListener('change', e => {
+  const r = e.target.closest('.prow'); if (!r) return;
+  const p = S.plan.periods[+r.dataset.i], k = e.target.dataset.k;
+  if (k === 'from' || k === 'to') {
+    const v = parseHM(e.target.value);
+    if (v) { p[k] = v; e.target.value = v; } else { e.target.value = p[k]; toast('Bitte die Zeit so eingeben: 07:30'); }
+  }
+  if (k === 'brk') p.brk = e.target.value.trim() || 'Pause';
+  save();
+});
+$('#pSub').addEventListener('change', e => {
+  const r = e.target.closest('.prow'); if (!r) return;
+  const x = S.plan.subjects[+r.dataset.i], k = e.target.dataset.k, v = e.target.value.trim();
+  if (k === 'c') x.c = okColor(v);
+  if (k === 'k') x.k = v.slice(0, 5) || x.n.slice(0, 4);
+  if (k === 'n' && v && v !== x.n) { if (S.plan.subjects.some(y => y.n === v)) { toast('Dieses Fach gibt es schon.'); e.target.value = x.n; return; } renameSubject(x.n, v); x.n = v; }
+  save();
+});
+$('#pPer').addEventListener('click', e => { const b = e.target.closest('[data-a=del]'); if (!b) return; S.plan.periods.splice(+b.closest('.prow').dataset.i, 1); save(); fillPlan(); });
+$('#pSub').addEventListener('click', e => { const b = e.target.closest('[data-a=del]'); if (!b) return; S.plan.subjects.splice(+b.closest('.prow').dataset.i, 1); save(); fillPlan(); });
+const nextId = () => { let i = 1; while (S.plan.periods.some(p => p.id === 'x' + i)) i++; return 'x' + i; };
+const lastEnd = () => S.plan.periods.reduce((m, p) => Math.max(m, mins(p.to)), 0);
+const hm = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+$('#pAddL').onclick = () => { const a = lastEnd() + 5; S.plan.periods.push({ id: nextId(), from: hm(a), to: hm(a + 45) }); save(); fillPlan(); };
+$('#pAddB').onclick = () => { const a = lastEnd(); S.plan.periods.push({ id: nextId(), from: hm(a), to: hm(a + 20), brk: 'Pause' }); save(); fillPlan(); };
+$('#pAddS').onclick = () => { let n = 'Neues Fach', i = 2; while (S.plan.subjects.some(x => x.n === n)) n = 'Neues Fach ' + i++; S.plan.subjects.push({ n, k: 'NF', c: GC[S.plan.subjects.length % GC.length] }); save(); fillPlan(); const ins = $$('#pSub [data-k=n]'); ins[ins.length - 1].select(); };
+dP.addEventListener('close', () => { S.plan.periods.sort((a, b) => mins(a.from) - mins(b.from)); save(); rerender(['plan']); live.forEach(o => { if (o.w.type === 'plan') $('.wt', o.el).textContent = S.plan.title || 'Stundenplan'; }); });
 
 /* ---------- Meine To-dos: nur für die Lehrperson, standardmässig zu ---------- */
 const lpEl = $('#lp'), lpList = $('#lpList'), lpIn = $('#lpIn');
