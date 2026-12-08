@@ -22,6 +22,7 @@
 <nav id="dock" aria-label="Werkzeuge">
   <div id="tools" class="dg"></div>
   <span class="sep" aria-hidden="true"></span>
+  <button class="db" id="bLp" type="button" aria-controls="lp" aria-expanded="false"></button>
   <button class="db" id="bBg" type="button"></button>
   <button class="db" id="bVid" type="button" hidden></button>
   <button class="db" id="bCls" type="button"></button>
@@ -29,6 +30,18 @@
   <button class="db" id="bHide" type="button"></button>
 </nav>
 <button id="dockTab" type="button" hidden aria-label="Werkzeugleiste einblenden" title="Werkzeugleiste einblenden"></button>
+
+<aside id="lp" aria-labelledby="lph" inert>
+  <div class="dh lph">
+    <div><h2 id="lph">Meine To-dos</h2><p class="hint small">Nur für dich. Taste <kbd>L</kbd> blendet die Liste ein und aus.</p></div>
+    <div class="wa"><button class="ib show" id="lpEye" type="button"></button><button class="ib show" id="lpX" type="button" aria-label="Liste ausblenden" title="Ausblenden (L)"></button></div>
+  </div>
+  <div class="dc lpc">
+    <form id="lpForm" class="tda"><input id="lpIn" class="in" type="text" placeholder="Neue Aufgabe für mich …" autocomplete="off" aria-label="Neue Aufgabe für mich"><button class="btn sq" type="submit" aria-label="Hinzufügen"></button></form>
+    <ul id="lpList" class="lpl"></ul>
+    <div class="tdf lpf"><span id="lpCount"></span><button class="lnk" id="lpClean" type="button">Erledigte entfernen</button></div>
+  </div>
+</aside>
 
 <div id="toast" role="status" aria-live="polite"><span></span><button type="button" hidden></button></div>
 

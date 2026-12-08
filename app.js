@@ -71,6 +71,10 @@ const P = {
   check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
   shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
   grid: '<path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><rect x="3" y="3" width="18" height="18" rx="2"/>',
+  clip: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6M9 18h3"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.7-1 1.3-2-.5-1.1.3-2.3 1.5-2.3H17a4 4 0 0 0 4-4C21 7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/>',
   wand: '<path d="M4 20 14 10"/><path d="m16 3 1 2.5L19.5 6.5 17 7.5 16 10l-1-2.5L12.5 6.5 15 5.5z"/>'
@@ -789,7 +793,10 @@ const SAMPLE = 'Ali Anna Ben Clara David Elif Emil Emma Finn Hannah Ida Jonas Le
 const LOOK0 = { tile: 'auto', ink: 'auto', ta: 15, blur: true };
 function defaults() {
   const vw = innerWidth, vh = innerHeight - 90;
-  const st = { v: 1, widgets: [], z: 0, classes: [{ id: uid(), name: 'Beispielklasse 4a', names: SAMPLE }], bg: { kind: 'color', color: 'lagune', yt: null, dim: 0, zoom: 115 }, look: { ...LOOK0 }, dock: true };
+  const st = { v: 1, widgets: [], z: 0, classes: [{ id: uid(), name: 'Beispielklasse 4a', names: SAMPLE }], bg: { kind: 'color', color: 'lagune', yt: null, dim: 0, zoom: 115 }, look: { ...LOOK0 }, dock: true, lpPriv: false, lp: [
+    { t: 'Kopien fürs Arbeitsblatt holen', done: false, star: true },
+    { t: 'Elternbrief Schulreise verteilen', done: false },
+    { t: 'Hefte Nr. 3 korrigieren', done: false }] };
   const W = (type, x, y, w, h, d) => st.widgets.push({ id: uid(), type, x, y, w, h, z: ++st.z, d });
   const tw = clamp(Math.round(vw * .36), 300, 500), rw = 340, rx = vw - rw - 24;
   W('todo', 24, 24, tw, clamp(vh - 48, 260, 480), { title: 'Heute in Mathe', input: true, items: [
@@ -809,6 +816,7 @@ function load() {
       if (!Array.isArray(s.classes) || !s.classes.length) s.classes = [{ id: uid(), name: 'Meine Klasse', names: [] }];
       s.bg = Object.assign({ kind: 'color', color: 'lagune', yt: null, dim: 0, zoom: 115 }, s.bg);
       s.look = Object.assign({ ...LOOK0 }, s.look);
+      if (!Array.isArray(s.lp)) s.lp = [];
       s.widgets = s.widgets.filter(w => T[w.type] && w.d);
       return s;
     }
@@ -937,9 +945,11 @@ const dockShow = v => { S.dock = v; $('#dock').hidden = !v; $('#dockTab').hidden
 $('#bHide').onclick = () => { dockShow(false); toast('Leiste ausgeblendet. Unten rechts holst du sie zurück.'); };
 $('#dockTab').onclick = () => dockShow(true);
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && lpEl.classList.contains('open') && !document.querySelector('dialog[open]')) { lpOpen(false); return; }
   if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'f' || e.key === 'F') toggleFs();
+  if (e.key === 'l' || e.key === 'L') lpOpen(!lpEl.classList.contains('open'));
 });
 
 /* ---------- Klassenlisten ---------- */
@@ -1226,11 +1236,69 @@ $$('.dh [data-x]').forEach(b => { b.innerHTML = ic('x'); });
 $$('dialog [data-x]').forEach(b => b.addEventListener('click', ev => { ev.preventDefault(); b.closest('dialog').close(); }));
 $$('dialog').forEach(dl => dl.addEventListener('click', e => { if (e.target === dl) dl.close(); }));
 
+/* ---------- Meine To-dos: nur für die Lehrperson, standardmässig zu ---------- */
+const lpEl = $('#lp'), lpList = $('#lpList'), lpIn = $('#lpIn');
+function lpBadge() {
+  const n = S.lp.filter(i => !i.done).length, b = $('#bLp .bdg');
+  b.textContent = n > 99 ? '99+' : n; b.hidden = !n;
+  $('#bLp').title = n ? `Meine To-dos: ${n} offen (Taste L)` : 'Meine To-dos (Taste L)';
+}
+function lpDraw() {
+  lpList.innerHTML = S.lp.map((it, i) => `<li class="lpi${it.done ? ' done' : ''}${it.star ? ' star' : ''}" data-i="${i}"><button class="lpk" type="button" data-a="tog" aria-label="${it.done ? 'Wieder offen' : 'Erledigt'}">${ic('check')}</button><span class="lpt"></span><span class="tdo"><button class="mb${it.star ? ' on' : ''}" type="button" data-a="star" aria-label="Wichtig" title="Wichtig">${ic('star')}</button><button class="mb" type="button" data-a="up" aria-label="Nach oben">${ic('up')}</button><button class="mb" type="button" data-a="down" aria-label="Nach unten">${ic('down')}</button><button class="mb" type="button" data-a="del" aria-label="Löschen">${ic('trash')}</button></span></li>`).join('')
+    || '<li class="lpe">Hier notierst du, was nur du sehen sollst: Kopien machen, Eltern anrufen, Material holen. Die Klasse sieht davon nichts, solange die Liste zu ist.</li>';
+  $$('.lpt', lpList).forEach((s, i) => { editable(s); s.textContent = S.lp[i].t; });
+  const open = S.lp.filter(i => !i.done).length, done = S.lp.length - open;
+  $('#lpCount').textContent = S.lp.length ? `${open} offen${done ? `, ${done} erledigt` : ''}` : '';
+  $('#lpClean').hidden = !done;
+  lpBadge();
+}
+function lpPriv() {
+  lpEl.classList.toggle('priv', !!S.lpPriv);
+  const b = $('#lpEye'); b.innerHTML = ic(S.lpPriv ? 'eyeoff' : 'eye');
+  b.classList.toggle('on', !!S.lpPriv);
+  b.title = S.lpPriv ? 'Sichtschutz ist an: Einträge erst beim Darüberfahren lesbar' : 'Sichtschutz einschalten (Einträge verwischen)';
+  b.setAttribute('aria-label', b.title);
+}
+function lpOpen(v) {
+  lpEl.classList.toggle('open', v); lpEl.inert = !v;
+  $('#bLp').classList.toggle('on', v); $('#bLp').setAttribute('aria-expanded', v);
+  if (!v && lpEl.contains(document.activeElement)) document.activeElement.blur();
+}
+lpList.addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const i = +b.closest('li').dataset.i, a = b.dataset.a, it = S.lp;
+  if (a === 'tog') it[i].done = !it[i].done;
+  if (a === 'star') it[i].star = !it[i].star;
+  if (a === 'del') { const gone = it.splice(i, 1)[0]; toast('Eintrag gelöscht.', 'Rückgängig', () => { S.lp.splice(i, 0, gone); save(); lpDraw(); }); }
+  if (a === 'up' && i > 0) [it[i - 1], it[i]] = [it[i], it[i - 1]];
+  if (a === 'down' && i < it.length - 1) [it[i + 1], it[i]] = [it[i], it[i + 1]];
+  save(); lpDraw();
+});
+lpList.addEventListener('input', e => { const s = e.target.closest('.lpt'); if (s) { S.lp[+s.closest('li').dataset.i].t = s.textContent; save(); } });
+lpList.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.lpt')) { e.preventDefault(); e.target.blur(); } });
+lpList.addEventListener('focusout', e => { const s = e.target.closest('.lpt'); if (s && !s.textContent.trim()) { S.lp.splice(+s.closest('li').dataset.i, 1); save(); lpDraw(); } });
+$('#lpForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = lpIn.value.trim(); if (!t) return;
+  S.lp.push({ t, done: false }); lpIn.value = ''; save(); lpDraw();
+  lpList.lastElementChild && lpList.lastElementChild.scrollIntoView({ block: 'nearest' });
+});
+$('#lpClean').onclick = () => { S.lp = S.lp.filter(i => !i.done); save(); lpDraw(); };
+$('#lpEye').onclick = () => { S.lpPriv = !S.lpPriv; save(); lpPriv(); };
+$('#lpX').innerHTML = ic('x');
+$('#lpX').onclick = () => lpOpen(false);
+$('#lpForm button').innerHTML = ic('plus');
+lpEl.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); lpOpen(false); } });
+$('#bLp').innerHTML = `<span class="dt">${ic('clip')}<b class="bdg" hidden></b></span>Meine To-dos`;
+$('#bLp').onclick = () => lpOpen(!lpEl.classList.contains('open'));
+
 /* ---------- Start ---------- */
 applyLook();
 S.widgets.forEach(mount);
 empty();
 dockShow(S.dock !== false);
 setMedia();
+if (!Array.isArray(S.lp)) S.lp = [];
+lpDraw(); lpPriv(); lpOpen(false);
 if (first) setTimeout(() => toast('Beispiel-Tafel: Alles lässt sich verschieben, ändern und schließen.'), 600);
 }
