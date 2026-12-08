@@ -98,6 +98,27 @@
   </div>
 </dialog>
 
+<dialog id="dlgP" aria-labelledby="dlgPh">
+  <form method="dialog" class="dh"><h2 id="dlgPh">Stundenplan bearbeiten</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
+  <div class="dc">
+    <label class="fl" for="pTitle">Titel<input id="pTitle" class="in" type="text" autocomplete="off" placeholder="z. B. 5. Klasse"></label>
+    <section class="sec">
+      <h3>Lektionen und Pausen</h3>
+      <div id="pPer" class="plist"></div>
+      <div class="frm"><button class="btn g" type="button" id="pAddL">Lektion hinzufügen</button><button class="btn g" type="button" id="pAddB">Pause hinzufügen</button></div>
+    </section>
+    <section class="sec">
+      <h3>Fächer</h3>
+      <p class="hint small">Farbe, Name und Kurzform. Die Kurzform erscheint, wenn eine Lektion in Halbklassen geteilt ist.</p>
+      <div id="pSub" class="plist"></div>
+      <div class="frm"><button class="btn g" type="button" id="pAddS">Fach hinzufügen</button></div>
+    </section>
+    <div class="frm end"><button class="btn" type="button" data-x>Fertig</button></div>
+  </div>
+</dialog>
+
+<div id="pop" role="dialog" aria-modal="false" aria-labelledby="popT" hidden></div>
+
 <dialog id="dlgC" aria-labelledby="dlgCh">
   <form method="dialog" class="dh"><h2 id="dlgCh">Klassenlisten</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
   <div class="dc">

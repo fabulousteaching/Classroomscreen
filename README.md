@@ -9,6 +9,7 @@ Unten in der Leiste holst du Fenster auf die Tafel. Jedes Fenster kannst du an d
 | Werkzeug | Was es kann |
 |---|---|
 | **Aufgaben** | To-do-Liste für die Kinder: Überschrift und Aufgaben direkt anklicken und ändern, abhaken, umsortieren, löschen. Der Stift oben blendet die Eingabezeile aus. |
+| **Stundenplan** | Heute mit Zeiten, Fach und einer Spalte „Was machen wir?“, dazu eine Wochenansicht. Mehr dazu unten. |
 | **Timer** | Countdown mit Vorgaben (1 bis 20 min), ±1 Minute, Gong am Ende. Auf die Zahl klicken, um eine Zeit einzutippen (z. B. `7` oder `2:30`). |
 | **Stoppuhr** | Mit Zehntelsekunden. |
 | **Uhr** | Sieben Designs über das Regler-Symbol oben: Auto (passend zum Hintergrund), Digital, Klappzahlen, Ring, Zeiger klassisch, Zeiger modern und In Worten („Es ist Viertel nach zehn“). |
@@ -23,6 +24,17 @@ Unten in der Leiste holst du Fenster auf die Tafel. Jedes Fenster kannst du an d
 | **QR-Code** | Link eingeben, die Kinder scannen ihn mit dem Tablet. |
 
 Rechts in der Leiste: **Meine To-dos**, **Design** (Hintergrund und Kacheln), **Klassen** (Namenslisten), **Vollbild** (auch Taste `F`) und **Ausblenden**.
+
+## Stundenplan
+
+Der Stundenplan ist mit deinem Plan der 5. Klasse vorausgefüllt (Zeiten, Fächer, Halbklassen am Freitag, Hallen H1/H2).
+
+- **Heute**: jede Lektion mit Zeit, Fach und einem Feld „Was machen wir?“. Das Feld anklicken und hineinschreiben. Der Text gilt nur für diesen Tag. Die laufende Lektion ist hervorgehoben, vergangene sind blasser. Mit ‹ › blätterst du zum vorigen oder nächsten Schultag.
+- **Fach wählen**: Ein leeres Feld (+) oder ein Fach anklicken. Dann wählst du, ob die Änderung **nur für diesen Tag** gilt (z. B. Ausfall oder Stellvertretung) oder **jede Woche**. Dazu gibt es „Halbklassen“ für zwei Fächer gleichzeitig, einen Zusatz wie „H1“ und die violette Markierung.
+- **Woche**: Das Raster-Symbol oben wechselt zur Wochenansicht Montag bis Freitag. Ein Klick auf ein Feld ändert den Wochenplan.
+- **Bearbeiten**: Das Regler-Symbol öffnet Titel, Lektionszeiten, Pausen und die Fächerliste mit Farben und Kurzformen.
+
+Der Stundenplan wird mit der Tafel gespeichert. Schließt du das Fenster, bleibt er erhalten.
 
 ## Meine To-dos (nur für dich)
 
