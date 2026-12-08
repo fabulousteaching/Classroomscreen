@@ -22,7 +22,16 @@ Unten in der Leiste holst du Fenster auf die Tafel. Jedes Fenster kannst du an d
 | **Zeichnen** | Tafel zum Malen in fünf Farben, mit Radierer und Rückgängig. Papier blanko, kariert oder liniert. |
 | **QR-Code** | Link eingeben, die Kinder scannen ihn mit dem Tablet. |
 
-Rechts in der Leiste: **Design** (Hintergrund und Kacheln), **Klassen** (Namenslisten), **Vollbild** (auch Taste `F`) und **Ausblenden**.
+Rechts in der Leiste: **Meine To-dos**, **Design** (Hintergrund und Kacheln), **Klassen** (Namenslisten), **Vollbild** (auch Taste `F`) und **Ausblenden**.
+
+## Meine To-dos (nur für dich)
+
+Eine eigene Liste für die Lehrperson, getrennt von den Aufgaben der Klasse. Sie liegt nicht auf der Tafel, sondern in einer Seitenleiste:
+
+- Öffnen und schließen über **Meine To-dos** in der Leiste oder mit der Taste **L**. `Esc` schließt sie auch.
+- Beim Laden der Seite ist die Liste immer zu. Die Zahl am Symbol zeigt, wie viele Einträge offen sind.
+- Einträge anklicken zum Ändern, abhaken, mit dem Stern als wichtig markieren, verschieben oder löschen.
+- **Sichtschutz** (Augen-Symbol): Die Einträge sind verwischt und werden erst lesbar, wenn du mit der Maus darüberfährst. So kannst du die Liste offen lassen, auch wenn projiziert wird.
 
 ## YouTube-Video im Hintergrund
 
