@@ -23,7 +23,7 @@ Unten in der Leiste holst du Fenster auf die Tafel. Jedes Fenster kannst du an d
 | **Zeichnen** | Tafel zum Malen in fünf Farben, mit Radierer und Rückgängig. Papier blanko, kariert oder liniert. |
 | **QR-Code** | Link eingeben, die Kinder scannen ihn mit dem Tablet. |
 
-Rechts in der Leiste: **Meine To-dos**, **Design** (Hintergrund und Kacheln), **Klassen** (Namenslisten), **Vollbild** (auch Taste `F`) und **Ausblenden**.
+Rechts in der Leiste: **Meine To-dos**, **Design** (Hintergrund und Kacheln), **Anmelden**, **Klassen** (Namenslisten), **Vollbild** (auch Taste `F`) und **Ausblenden**.
 
 ## Stundenplan
 
@@ -78,11 +78,30 @@ Standard ist **Auto**: Kachel- und Schriftfarbe werden aus dem Hintergrund berec
 
 ## Wo werden die Daten gespeichert?
 
-Alles (Fenster, Aufgaben, Klassenlisten, Hintergrund) bleibt **nur im Browser des Geräts**, auf dem die Tafel läuft. Es wird nichts hochgeladen. Wechselst du den Rechner oder Browser, startest du dort mit einer leeren Tafel.
+Ohne Anmeldung bleibt alles (Fenster, Aufgaben, Klassenlisten, Design) **im Browser des Geräts**, auf dem die Tafel läuft.
+
+Mit **Anmelden** (unten in der Leiste) meldest du dich mit deinem Google-Konto an. Dann wird die Tafel automatisch in deinem Konto gespeichert und ist an jedem Gerät wieder da. Ändert sich die Tafel auf einem Gerät, zieht ein anderes angemeldetes Gerät nach. Die Fenster werden an die Bildschirmgröße angepasst. Beim **Abmelden** wird die Tafel vom Gerät entfernt, damit an Schulcomputern nichts liegen bleibt. Eigene Hintergrund-Dateien (Video, Bild) bleiben auf dem Gerät, auf dem du sie gewählt hast.
+
+## Login einrichten (einmalig, Firebase)
+
+Der Login läuft über Google Firebase (kostenloser Spark-Tarif reicht).
+
+1. Auf https://console.firebase.google.com **Projekt hinzufügen**, z. B. „classroomscreen“. Google Analytics kann aus bleiben.
+2. **Build → Authentication → Get started → Sign-in method → Google** aktivieren, Support-E-Mail wählen, speichern.
+3. **Authentication → Settings → Authorized domains → Add domain**: `classroomscreen.fabulousteaching.ch`
+4. **Build → Firestore Database → Create database**: Standort **europe-west6 (Zürich)**, „Production mode“. Danach unter **Rules** den Inhalt der Datei [`firestore.rules`](firestore.rules) einfügen und **Publish**.
+5. **Projekteinstellungen** (Zahnrad) → **Deine Apps** → Web-Symbol `</>` → App registrieren (Hosting nicht nötig). Die angezeigten Werte (`apiKey`, `authDomain`, `projectId` …) in [`firebase-config.js`](firebase-config.js) eintragen.
+
+Die Werte in `firebase-config.js` sind nicht geheim. Geschützt sind die Daten durch die Firestore-Regeln: Jede Person kann nur ihre eigene Tafel lesen und schreiben.
+
+Datenschutz: Mit dem Login liegen auch die Klassenlisten (Vornamen) in deinem Firebase-Projekt. Prüfe, ob das an deiner Schule erlaubt ist, oder trage nur Kürzel ein.
 
 ## Dateien
 
 - `index.html`: die Seite
 - `app.css`: Gestaltung
 - `app.js`: alle Werkzeuge
+- `firebase-config.js`: Zugangsdaten für den Login
+- `firestore.rules`: Zugriffsregeln für die Firestore-Datenbank
 - `lib/qrcode.js`: QR-Code-Erzeugung (MIT-Lizenz, Kazuhiko Arase)
+- `lib/firebase/`: Firebase-SDK für den Login (Apache-2.0-Lizenz), wird nur geladen, wenn der Login eingerichtet ist

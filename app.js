@@ -76,6 +76,8 @@ const P = {
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff: '<path d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
   sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.7-1 1.3-2-.5-1.1.3-2.3 1.5-2.3H17a4 4 0 0 0 4-4C21 7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/>',
   wand: '<path d="M4 20 14 10"/><path d="m16 3 1 2.5L19.5 6.5 17 7.5 16 10l-1-2.5L12.5 6.5 15 5.5z"/>'
@@ -824,31 +826,50 @@ function defaults() {
   W('timer', Math.max(24, rx), 298, rw, 340, { dur: 900, left: 900, run: false, end: 0, sound: true });
   return st;
 }
+/* Gespeicherten Stand prüfen und an die aktuelle Bildschirmgröße anpassen */
+function normalize(s) {
+  if (!s || s.v !== 1 || !Array.isArray(s.widgets)) return null;
+  if (!Array.isArray(s.classes) || !s.classes.length) s.classes = [{ id: uid(), name: 'Meine Klasse', names: [] }];
+  s.bg = Object.assign({ kind: 'color', color: 'lagune', yt: null, dim: 0, zoom: 115 }, s.bg);
+  s.look = Object.assign({ ...LOOK0 }, s.look);
+  if (!Array.isArray(s.lp)) s.lp = [];
+  /* Nur einfache Prüfungen: planFix() braucht Hilfsfunktionen, die beim Laden noch nicht bereitstehen */
+  if (!s.plan || !Array.isArray(s.plan.periods) || !Array.isArray(s.plan.subjects)) s.plan = PLAN0();
+  s.plan.week = s.plan.week || {}; s.plan.days = s.plan.days || {};
+  s.widgets = s.widgets.filter(w => T[w.type] && w.d);
+  s.z = Math.max(s.z || 0, ...s.widgets.map(w => w.z || 0), 0);
+  const vw = innerWidth, vh = innerHeight;
+  if (Array.isArray(s.vp) && s.vp[0] > 0 && s.vp[1] > 0 && (s.vp[0] !== vw || s.vp[1] !== vh)) {
+    const sx = vw / s.vp[0], sy = vh / s.vp[1], k = Math.min(sx, sy);
+    s.widgets.forEach(w => { w.x = Math.round(w.x * sx); w.y = Math.round(w.y * sy); w.w = Math.round(w.w * k); w.h = Math.round(w.h * k); });
+  }
+  s.vp = [vw, vh];
+  return s;
+}
 function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.v === 1 && Array.isArray(s.widgets)) {
-      if (!Array.isArray(s.classes) || !s.classes.length) s.classes = [{ id: uid(), name: 'Meine Klasse', names: [] }];
-      s.bg = Object.assign({ kind: 'color', color: 'lagune', yt: null, dim: 0, zoom: 115 }, s.bg);
-      s.look = Object.assign({ ...LOOK0 }, s.look);
-      if (!Array.isArray(s.lp)) s.lp = [];
-      s.widgets = s.widgets.filter(w => T[w.type] && w.d);
-      return s;
-    }
-  } catch (e) { /* ungültig */ }
-  return null;
+  try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; }
 }
 let first = false;
 const S = load() || (first = true, defaults());
+S.vp = [innerWidth, innerHeight];
 let saveT = 0, warned = false;
-function flush() {
-  clearTimeout(saveT); saveT = 0;
+/* Konto-Zustand (Firebase), hier oben, weil flush() ihn braucht */
+const CID = uid();
+let fb = null, fbUser = null, cloudT = 0, lastCloud = '', cloudSt = { s: 'off' }, unsub = null, pendingRemote = null;
+function writeLocal() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch (e) { if (!warned) { warned = true; toast('Speichern nicht möglich: Der Browser-Speicher ist voll oder gesperrt.'); } }
 }
+function flush() {
+  clearTimeout(saveT); saveT = 0;
+  S.vp = [innerWidth, innerHeight];
+  writeLocal();
+  if (fbUser) { clearTimeout(cloudT); cloudT = setTimeout(pushCloud, 1200); }
+}
 function save() { clearTimeout(saveT); saveT = setTimeout(flush, 300); }
-addEventListener('pagehide', () => { if (saveT) flush(); });
-addEventListener('visibilitychange', () => { if (document.hidden && saveT) flush(); });
+const leaving = () => { if (saveT) flush(); if (cloudT) pushCloud(); };
+addEventListener('pagehide', leaving);
+addEventListener('visibilitychange', () => { if (document.hidden) leaving(); });
 
 const classOpts = sel => S.classes.map(c => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
 
@@ -1129,7 +1150,7 @@ async function startFile() {
   clearMedia(); const my = token;
   let rec = null; try { rec = await idb.get('bg'); } catch (e) { rec = null; }
   if (my !== token) return;
-  if (!rec || !rec.blob) { S.bg.kind = 'color'; save(); look(); return; }
+  if (!rec || !rec.blob) { $('#fileName').textContent = 'Die Hintergrund-Datei liegt nur auf dem Gerät, auf dem du sie gewählt hast. Wähle sie hier neu oder nimm eine Farbe.'; look(); return; }
   showFile(rec.blob, rec.type, rec.name);
 }
 function setMedia() {
@@ -1539,6 +1560,164 @@ $('#lpForm button').innerHTML = ic('plus');
 lpEl.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); lpOpen(false); } });
 $('#bLp').innerHTML = `<span class="dt">${ic('clip')}<b class="bdg" hidden></b></span>Meine To-dos`;
 $('#bLp').onclick = () => lpOpen(!lpEl.classList.contains('open'));
+/* ---------- Konto: Login mit Google (Firebase) ---------- */
+const dA = $('#dlgA'), accEl = $('#acc');
+const fbReady = () => !!(window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey && window.FIREBASE_CONFIG.projectId);
+const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.head.append(s); });
+let fbP = null, justLogged = false;
+function fbInit() {
+  if (!fbReady()) return Promise.resolve(null);
+  return fbP || (fbP = (async () => {
+    await loadScript('lib/firebase/firebase-app-compat.js');
+    await Promise.all([loadScript('lib/firebase/firebase-auth-compat.js'), loadScript('lib/firebase/firebase-firestore-compat.js')]);
+    const app = window.firebase.initializeApp(window.FIREBASE_CONFIG);
+    fb = { auth: app.auth(), db: app.firestore() };
+    fb.auth.onAuthStateChanged(onUser);
+    return fb;
+  })().catch(e => { fbP = null; cloud('err', 'Die Login-Dateien konnten nicht geladen werden. Bitte Seite neu laden.'); throw e; }));
+}
+const ref = () => fb.db.collection('tafeln').doc(fbUser.uid);
+function errText(e) {
+  const c = (e && e.code) || '';
+  if (/permission-denied/.test(c)) return 'Keine Berechtigung. Sind die Firestore-Regeln eingetragen? (siehe Anleitung)';
+  if (/not-found/.test(c)) return 'Die Firestore-Datenbank fehlt. Bitte in Firebase unter „Firestore Database“ anlegen.';
+  if (/unavailable|network/.test(c)) return 'Keine Verbindung zum Konto. Es wird automatisch erneut versucht.';
+  return 'Speichern im Konto fehlgeschlagen' + (c ? ' (' + c + ')' : '') + '.';
+}
+function cloud(s, msg) { cloudSt = { s, msg, t: s === 'ok' ? Date.now() : cloudSt.t }; accountUI(); dockAcc(); }
+const editing = () => { const a = document.activeElement; return !!(a && a !== document.body && a.closest && a.closest('input,textarea,select,[contenteditable]')); };
+function applyRemote(str) {
+  let ns; try { ns = normalize(JSON.parse(str)); } catch (e) { ns = null; }
+  if (!ns) return false;
+  const bgChanged = JSON.stringify(ns.bg) !== JSON.stringify(S.bg);
+  live.forEach(o => { o.cleanups.forEach(f => { try { f(); } catch (e) { /* egal */ } }); o.el.remove(); });
+  live.clear();
+  Object.keys(S).forEach(k => { delete S[k]; });
+  Object.assign(S, ns);
+  S.plan = planFix(S.plan);
+  closePop();
+  applyLook();
+  S.widgets.forEach(mount);
+  empty();
+  lpDraw(); lpPriv();
+  S.dock = S.dock !== false; $('#dock').hidden = !S.dock; $('#dockTab').hidden = S.dock;
+  if (bgChanged) setMedia(); else look();
+  lastCloud = JSON.stringify(S);
+  writeLocal();
+  return true;
+}
+/* Änderungen von einem anderen Gerät warten, solange hier gerade getippt wird */
+let lastKey = 0, remoteT = 0;
+document.addEventListener('input', () => { lastKey = Date.now(); }, true);
+function tryRemote() {
+  clearTimeout(remoteT);
+  if (!pendingRemote) return;
+  if (editing() && Date.now() - lastKey < 5000) { remoteT = setTimeout(tryRemote, 2000); return; }
+  const s = pendingRemote; pendingRemote = null;
+  if (applyRemote(s)) toast('Die Tafel wurde von einem anderen Gerät aktualisiert.');
+}
+function queueRemote(str) { pendingRemote = str; tryRemote(); }
+document.addEventListener('focusout', () => { remoteT = setTimeout(tryRemote, 80); });
+async function pushCloud() {
+  clearTimeout(cloudT); cloudT = 0;
+  if (!fbUser || !fb) return;
+  S.vp = [innerWidth, innerHeight];
+  const st = JSON.stringify(S);
+  if (st === lastCloud) return;
+  if (st.length > 900000) { cloud('err', 'Die Tafel ist zu groß fürs Konto, meist wegen einer großen Zeichnung. Lösche die Zeichnung oder einen Teil davon.'); return; }
+  cloud('sync');
+  try { await ref().set({ state: st, by: CID, updated: window.firebase.firestore.FieldValue.serverTimestamp() }); lastCloud = st; cloud('ok'); }
+  catch (e) { cloud('err', errText(e)); }
+}
+async function onUser(u) {
+  fbUser = u;
+  if (unsub) { unsub(); unsub = null; }
+  if (!u) { cloud('off'); return; }
+  cloud('sync');
+  try {
+    const snap = await ref().get();
+    const st = snap.exists ? (snap.data() || {}).state : null;
+    if (st) {
+      const mine = JSON.stringify(S);
+      if (st !== mine && applyRemote(st)) {
+        if (justLogged) toast('Deine gespeicherte Tafel wurde geladen.', 'Rückgängig', () => { applyRemote(mine); lastCloud = ''; pushCloud(); });
+        else toast('Tafel aus deinem Konto geladen.');
+      }
+      lastCloud = JSON.stringify(S);
+    } else { lastCloud = ''; await pushCloud(); }
+    justLogged = false;
+    unsub = ref().onSnapshot(s => {
+      if (s.metadata.hasPendingWrites) return;
+      const v = s.data();
+      if (!v || !v.state || v.by === CID || v.state === lastCloud) return;
+      queueRemote(v.state);
+    }, e => cloud('err', errText(e)));
+    if (cloudSt.s !== 'err') cloud('ok');
+  } catch (e) { cloud('err', errText(e)); }
+}
+function login() {
+  if (!fb) { fbInit().then(f => { if (f) toast('Bereit. Bitte noch einmal auf „Mit Google anmelden“ tippen.'); }).catch(() => {}); return; }
+  justLogged = true;
+  fb.auth.signInWithPopup(new window.firebase.auth.GoogleAuthProvider()).then(() => { if (dA.open) dA.close(); }).catch(e => {
+    justLogged = false;
+    const c = (e && e.code) || '';
+    toast(c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' ? 'Anmeldung abgebrochen.'
+      : c === 'auth/popup-blocked' ? 'Das Anmeldefenster wurde blockiert. Bitte Pop-ups für diese Seite erlauben.'
+      : c === 'auth/unauthorized-domain' ? 'Diese Adresse ist in Firebase noch nicht freigegeben (Authentication → Settings → Authorized domains).'
+      : 'Anmeldung fehlgeschlagen' + (c ? ' (' + c + ')' : '') + '.');
+  });
+}
+async function logout() {
+  if (!fb) return;
+  try { await pushCloud(); } catch (e) { /* trotzdem abmelden */ }
+  if (unsub) { unsub(); unsub = null; }
+  try { await fb.auth.signOut(); } catch (e) { /* egal */ }
+  try { await idb.set('bg', null); } catch (e) { /* egal */ }
+  applyRemote(JSON.stringify(defaults()));
+  lastCloud = '';
+  if (dA.open) dA.close();
+  toast('Abgemeldet. Die Tafel ist von diesem Gerät entfernt und bleibt in deinem Konto.');
+}
+function accountUI() {
+  const s = cloudSt;
+  if (!fbReady()) {
+    accEl.innerHTML = '<p class="hint">Der Login ist noch nicht eingerichtet. Sobald die Firebase-Zugangsdaten in der Datei <b>firebase-config.js</b> stehen, erscheint hier „Mit Google anmelden“.</p><p class="hint small">Bis dahin bleibt die Tafel automatisch in diesem Browser gespeichert.</p>';
+    return;
+  }
+  if (!fbUser) {
+    accEl.innerHTML = `<p class="hint">Melde dich mit deinem Google-Konto an. Deine Tafel mit allen Fenstern, Aufgaben, Klassenlisten und dem Design wird dann in deinem Konto gespeichert und ist an jedem Gerät wieder da.</p>
+      ${s.s === 'err' ? `<p class="msg err">${esc(s.msg)}</p>` : ''}
+      <button class="btn wide" type="button" data-a="login">${ic('login')}Mit Google anmelden</button>
+      <p class="hint small">Eigene Hintergrund-Dateien (Video oder Bild) bleiben auf dem Gerät, auf dem du sie gewählt hast. YouTube-Links und Farben werden mitgespeichert.</p>`;
+    return;
+  }
+  const name = fbUser.displayName || 'Lehrperson', mail = fbUser.email || '';
+  const when = s.t ? new Date(s.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '';
+  const txt = { sync: 'Wird gespeichert …', ok: 'Im Konto gespeichert' + (when ? ' um ' + when + ' Uhr' : ''), err: s.msg || 'Fehler beim Speichern', off: '' }[s.s] || '';
+  accEl.innerHTML = `<div class="who"><span class="av">${esc((name.trim()[0] || '?').toUpperCase())}</span><div><b>${esc(name)}</b><span>${esc(mail)}</span></div></div>
+    <p class="msg ${s.s === 'ok' ? 'ok' : s.s === 'err' ? 'err' : ''}">${esc(txt)}</p>
+    <p class="hint small">Alles, was du an der Tafel änderst, wird automatisch in deinem Konto gespeichert. An einem anderen Gerät meldest du dich einfach wieder an.</p>
+    <div class="frm sb"><button class="btn g" type="button" data-a="logout">Abmelden</button><button class="btn" type="button" data-a="sync">Jetzt speichern</button></div>
+    <p class="hint small">Beim Abmelden wird die Tafel von diesem Gerät entfernt. Das ist wichtig an gemeinsam genutzten Schulcomputern.</p>`;
+}
+function dockAcc() {
+  const b = $('#bAcc');
+  if (fbUser) {
+    const first = (fbUser.displayName || 'Konto').split(' ')[0];
+    b.innerHTML = tile('user') + esc(first.length > 11 ? 'Konto' : first);
+    b.style.setProperty('--tc', cloudSt.s === 'err' ? '#f0433a' : '#12a150');
+    b.title = cloudSt.s === 'err' ? cloudSt.msg : 'Angemeldet, Tafel wird im Konto gespeichert';
+  } else {
+    b.innerHTML = tile('login') + 'Anmelden'; b.style.removeProperty('--tc'); b.title = 'Als Lehrperson anmelden';
+  }
+}
+accEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  if (b.dataset.a === 'login') login();
+  if (b.dataset.a === 'logout') logout();
+  if (b.dataset.a === 'sync') { lastCloud = ''; pushCloud(); }
+});
+$('#bAcc').onclick = () => { accountUI(); dA.showModal(); };
 
 /* ---------- Start ---------- */
 applyLook();
@@ -1548,5 +1727,7 @@ dockShow(S.dock !== false);
 setMedia();
 if (!Array.isArray(S.lp)) S.lp = [];
 lpDraw(); lpPriv(); lpOpen(false);
+accountUI(); dockAcc();
+if (fbReady()) fbInit().catch(() => { /* Hinweis steht im Konto-Fenster */ });
 if (first) setTimeout(() => toast('Beispiel-Tafel: Alles lässt sich verschieben, ändern und schließen.'), 600);
 }
