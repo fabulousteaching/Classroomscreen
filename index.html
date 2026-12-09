@@ -124,6 +124,36 @@
   </div>
 </dialog>
 
+<section id="pl" aria-labelledby="plh" inert>
+  <header class="plt">
+    <div><h2 id="plh">Stundenplan planen</h2><p class="hint small" id="plSub"></p></div>
+    <div class="frm">
+      <button class="btn g" id="plUndo" type="button" disabled>Rückgängig</button>
+      <button class="btn g" id="plTimes" type="button">Zeiten und Fächer</button>
+      <button class="btn" id="plDone" type="button">Fertig</button>
+    </div>
+  </header>
+  <div class="plb">
+    <div class="plg" id="plGrid" aria-label="Wochenplan"></div>
+    <aside class="pls">
+      <section class="sec"><h3>Fächer</h3><p class="hint small">In ein Feld ziehen. Die Zahl zeigt, wie oft das Fach pro Woche vorkommt.</p><div id="plSubj" class="plpal"></div></section>
+      <section class="sec"><h3>Lehrpersonen</h3><p class="hint small">Auf eine Lektion ziehen. Mit gedrückter Alt-Taste kommt sie dazu (Team-Teaching).</p><div id="plTeach" class="plpal"></div><button class="lnk plk" id="plTeachEdit" type="button">Lehrpersonen bearbeiten</button></section>
+      <section class="sec plin" id="plInsp"></section>
+      <div class="pltrash" id="plTrash">Hierher ziehen zum Entfernen</div>
+    </aside>
+  </div>
+</section>
+
+<dialog id="dlgT" aria-labelledby="dlgTh">
+  <form method="dialog" class="dh"><h2 id="dlgTh">Lehrpersonen</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
+  <div class="dc">
+    <p class="hint small">Jede Lehrperson bekommt eine eigene Farbe. Lektionen anderer Lehrpersonen werden im Plan in dieser Farbe markiert. Die Klassenlehrperson bleibt ohne Farbe.</p>
+    <div id="tList" class="plist"></div>
+    <div class="frm"><button class="btn g" type="button" id="tAdd">Lehrperson hinzufügen</button></div>
+    <div class="frm end"><button class="btn" type="button" data-x>Fertig</button></div>
+  </div>
+</dialog>
+
 <div id="pop" role="dialog" aria-modal="false" aria-labelledby="popT" hidden></div>
 
 <dialog id="dlgA" aria-labelledby="dlgAh">

@@ -763,7 +763,7 @@ const T = {
       $('.wt', o.el).textContent = S.plan.title || 'Stundenplan';
       const vb = o.act(d.view === 'week' ? 'cal' : 'grid', d.view === 'week' ? 'Tagesansicht' : 'Wochenansicht', () => { d.view = d.view === 'week' ? 'day' : 'week'; save(); o.re(); });
       vb.classList.toggle('on', d.view === 'week');
-      o.act('sliders', 'Zeiten und Fächer bearbeiten', () => openPlan());
+      o.act('sliders', 'Stundenplan planen', () => openPlanner());
       if (d.view === 'week') return planWeek(o);
       planDay(o);
     }
@@ -982,6 +982,11 @@ $('#bHide').onclick = () => { dockShow(false); toast('Leiste ausgeblendet. Unten
 $('#dockTab').onclick = () => dockShow(true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#pop').hidden) { closePop(); return; }
+  if (plIsOpen()) {
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { closePlanner(); return; }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !(e.target.closest && e.target.closest('input,textarea,select'))) { e.preventDefault(); plUndoDo(); }
+    return;
+  }
   if (e.key === 'Escape' && lpEl.classList.contains('open') && !document.querySelector('dialog[open]')) { lpOpen(false); return; }
   if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1275,7 +1280,7 @@ $$('dialog').forEach(dl => dl.addEventListener('click', e => { if (e.target === 
 
 /* ---------- Stundenplan ---------- */
 function PLAN0() {
-  const C = (s, z, m) => Object.assign({ s: Array.isArray(s) ? s : [s] }, z ? { z } : {}, m ? { m: true } : {});
+  const C = (s, h, other) => Object.assign({ s: Array.isArray(s) ? s : [s] }, h ? { h } : {}, other ? { t: ['lp2'] } : {});
   return {
     title: '5. Klasse Bertschi',
     periods: [
@@ -1289,6 +1294,9 @@ function PLAN0() {
       { n: 'TTG', k: 'TTG', c: '#a4572a' }, { n: 'Zeichnen', k: 'BG', c: '#f03e3e' }, { n: 'Musik', k: 'Mu', c: '#ae3ec9' },
       { n: 'Sport', k: 'Sp', c: '#f2c200' }, { n: 'RKE', k: 'RKE', c: '#5c7cfa' }, { n: 'Atelier', k: 'At', c: '#868e96' },
       { n: 'Voci-Stunde', k: 'Voci', c: '#66a80f' }],
+    teachers: [{ id: 'kl', n: 'Klassenlehrperson', k: 'KL', c: '#2952ff', main: true }, { id: 'lp2', n: 'Andere Lehrperson', k: 'LP2', c: '#9b5de5' }],
+    halls: ['H1', 'H2', 'Aussen'],
+    tags: ['Logo', 'DaZ', 'IF'],
     week: {
       1: { p2: C('Voci-Stunde'), p3: C('Musik'), p4: C('Mathe'), p5: C('NMG'), p6: C('Sport', 'H1'), p7: C('Sport', 'H1'), p8: C('Deutsch') },
       2: { p2: C('Zeichnen'), p3: C('Zeichnen'), p4: C('Mathe'), p5: C('Deutsch'), p6: C('Französisch', 0, 1), p7: C('RKE', 0, 1) },
@@ -1303,6 +1311,17 @@ const dkey = dt => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDa
 function planFix(p) {
   if (!p || !Array.isArray(p.periods) || !Array.isArray(p.subjects)) return PLAN0();
   p.week = p.week || {}; p.days = p.days || {};
+  if (!Array.isArray(p.teachers) || !p.teachers.length) p.teachers = [{ id: 'kl', n: 'Klassenlehrperson', k: 'KL', c: '#2952ff', main: true }];
+  if (!p.teachers.some(t => t.main)) p.teachers[0].main = true;
+  if (!Array.isArray(p.halls)) p.halls = ['H1', 'H2', 'Aussen'];
+  if (!Array.isArray(p.tags)) p.tags = ['Logo', 'DaZ', 'IF'];
+  const cells = [...Object.values(p.week).flatMap(w => Object.values(w || {})), ...Object.values(p.days).flatMap(d => Object.values((d && d.sub) || {}))].filter(Boolean);
+  if (cells.some(c => c.m)) {
+    let o = p.teachers.find(t => t.id === 'lp2');
+    if (!o) p.teachers.push(o = { id: 'lp2', n: 'Andere Lehrperson', k: 'LP2', c: '#9b5de5' });
+    cells.forEach(c => { if (c.m) { c.t = [o.id]; delete c.m; } });
+  }
+  cells.forEach(c => { if (c.z && /^H\d$/i.test(c.z) && !c.h) { c.h = c.z.toUpperCase(); delete c.z; } });
   const old = new Date(); old.setDate(old.getDate() - 60); const ok = dkey(old);
   Object.keys(p.days).forEach(k => { if (k < ok) delete p.days[k]; });
   return p;
@@ -1325,7 +1344,8 @@ function cellFor(dt, pid) {
 function chipHtml(cell, short) {
   if (!cell || !cell.s || !cell.s.length) return '<span class="sp0" aria-label="Fach wählen">+</span>';
   const two = cell.s.length > 1;
-  return `<span class="sps${cell.m ? ' mk' : ''}">${cell.s.map(n => { const x = subj(n), c = okColor(x.c); return `<span class="spc" style="--sc:${c};color:${onColor(c)}">${esc(two || short ? x.k || x.n : x.n)}</span>`; }).join('')}${cell.z ? `<sup>${esc(cell.z)}</sup>` : ''}</span>`;
+  const mt = (cell.t || []).map(teacher).filter(t => t && !t.main), mc = mt[0] ? okColor(mt[0].c) : cell.m ? '#9b5de5' : '';
+  return `<span class="sps${mc ? ' mk' : ''}"${mc ? ` style="--mc:${mc}"` : ''}>${cell.s.map(n => { const x = subj(n), c = okColor(x.c); return `<span class="spc" style="--sc:${c};color:${onColor(c)}">${esc(two || short ? x.k || x.n : x.n)}</span>`; }).join('')}${cell.h || cell.z ? `<sup>${esc(cell.h || cell.z)}</sup>` : ''}</span>`;
 }
 /* Pausen zwischen Lektionen (ab 15 Minuten) automatisch anzeigen */
 function dayRows() {
@@ -1414,7 +1434,7 @@ function openPick(anchor, ctx, keep) {
     <div class="popg">${S.plan.subjects.map(x => { const c = okColor(x.c); return `<button type="button" data-s="${esc(x.n)}" style="--sc:${c};--fc:${onColor(c)}">${esc(x.n)}</button>`; }).join('')}</div>
     <form class="popo" data-f="new"><input class="in" type="text" placeholder="Anderes Fach eintippen …" aria-label="Anderes Fach" autocomplete="off"><button class="btn g sq" type="submit" aria-label="Fach hinzufügen">${ic('plus')}</button></form>
     <label class="cb"><input type="checkbox" data-c="split"${ctx.split ? ' checked' : ''}>Halbklassen: zwei Fächer gleichzeitig</label>
-    <div class="popo"><input class="in" type="text" data-c="z" value="${esc(cur && cur.z || '')}" placeholder="Zusatz, z. B. H1" aria-label="Zusatz" autocomplete="off"><label class="cb"><input type="checkbox" data-c="m"${cur && cur.m ? ' checked' : ''}>violett markieren</label></div>
+    <div class="popo"><input class="in" type="text" data-c="z" value="${esc(cur && cur.z || '')}" placeholder="Zusatz, z. B. Raum 12" aria-label="Zusatz" autocomplete="off"></div>
     <div class="frm sb"><span class="frm"><button class="btn g" type="button" data-a="clear">Leer</button>${ctx.over ? '<button class="lnk" type="button" data-a="reset">wie jede Woche</button>' : ''}</span><button class="btn" type="button" data-a="ok">Fertig</button></div>`;
   const paint = () => {
     $$('.popg button', popEl).forEach(b => { const i = ctx.sel.indexOf(b.dataset.s); b.classList.toggle('on', i >= 0); b.dataset.n = ctx.split && i >= 0 ? (i ? 'B' : 'A') : ''; });
@@ -1429,7 +1449,12 @@ function openPick(anchor, ctx, keep) {
   popEl.style.left = x + 'px'; popEl.style.top = y + 'px';
   setTimeout(() => document.addEventListener('pointerdown', popAway, true), 0);
   const done = cell => { setCell(ctx, cell); closePop(); };
-  const make = () => ctx.sel.length ? Object.assign({ s: ctx.sel.slice(0, 2) }, $('[data-c=z]', popEl).value.trim() ? { z: $('[data-c=z]', popEl).value.trim().slice(0, 12) } : {}, $('[data-c=m]', popEl).checked ? { m: true } : {}) : null;
+  const make = () => {
+    if (!ctx.sel.length) return null;
+    const keep = {}; ['t', 'h', 'g', 'n'].forEach(k => { if (cur && cur[k] && (!Array.isArray(cur[k]) || cur[k].length)) keep[k] = cur[k]; });
+    const z = $('[data-c=z]', popEl).value.trim().slice(0, 12);
+    return Object.assign(keep, { s: ctx.sel.slice(0, 2) }, z ? { z } : {});
+  };
   popEl.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.sc) { ctx.scope = b.dataset.sc; paint(); return; }
@@ -1509,7 +1534,224 @@ const hm = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 $('#pAddL').onclick = () => { const a = lastEnd() + 5; S.plan.periods.push({ id: nextId(), from: hm(a), to: hm(a + 45) }); save(); fillPlan(); };
 $('#pAddB').onclick = () => { const a = lastEnd(); S.plan.periods.push({ id: nextId(), from: hm(a), to: hm(a + 20), brk: 'Pause' }); save(); fillPlan(); };
 $('#pAddS').onclick = () => { let n = 'Neues Fach', i = 2; while (S.plan.subjects.some(x => x.n === n)) n = 'Neues Fach ' + i++; S.plan.subjects.push({ n, k: 'NF', c: GC[S.plan.subjects.length % GC.length] }); save(); fillPlan(); const ins = $$('#pSub [data-k=n]'); ins[ins.length - 1].select(); };
-dP.addEventListener('close', () => { S.plan.periods.sort((a, b) => mins(a.from) - mins(b.from)); save(); rerender(['plan']); live.forEach(o => { if (o.w.type === 'plan') $('.wt', o.el).textContent = S.plan.title || 'Stundenplan'; }); });
+dP.addEventListener('close', () => { S.plan.periods.sort((a, b) => mins(a.from) - mins(b.from)); save(); rerender(['plan']); plRefresh(); live.forEach(o => { if (o.w.type === 'plan') $('.wt', o.el).textContent = S.plan.title || 'Stundenplan'; }); });
+
+/* ---------- Stundenplan planen: Vollbild für die Lehrperson ---------- */
+const plEl = $('#pl'), plGrid = $('#plGrid'), plInspEl = $('#plInsp');
+let plSel = null, plUndo = [], plDrag = null, plSnapText = false;
+const teacher = id => S.plan.teachers.find(t => t.id === id);
+const isSport = c => !!(c && c.s && c.s.some(n => /sport|turn|schwimm/i.test(n)));
+const plIsOpen = () => plEl.classList.contains('open');
+const half = n => n % 1 ? (Math.floor(n) || '') + '½' : String(n);
+function plSnap() {
+  plUndo.push(JSON.stringify({ week: S.plan.week, teachers: S.plan.teachers, halls: S.plan.halls, tags: S.plan.tags }));
+  if (plUndo.length > 60) plUndo.shift();
+  $('#plUndo').disabled = false;
+}
+function plUndoDo() {
+  const s = plUndo.pop(); if (!s) return;
+  Object.assign(S.plan, JSON.parse(s)); save(); plRefresh();
+  $('#plUndo').disabled = !plUndo.length;
+}
+function openPlanner() { closePop(); plSel = null; plUndo = []; plEl.classList.add('open'); plEl.inert = false; $('#plUndo').disabled = true; plRefresh(); }
+function closePlanner() { plEl.classList.remove('open'); plEl.inert = true; rerender(['plan']); }
+function plRefresh() { if (!plIsOpen()) return; $('#plSub').textContent = S.plan.title || 'Wochenplan'; plDraw(); plPalette(); plInsp(); }
+function plCard(c) {
+  const sj = c.s.map(subj), two = sj.length > 1;
+  const tea = (c.t || []).map(teacher).filter(Boolean), other = tea.filter(t => !t.main);
+  const tc = tea.length > 1 ? tea.slice(0, 2).map(t => okColor(t.c)) : other.length ? [okColor(other[0].c)] : [];
+  const strip = two ? `linear-gradient(${okColor(sj[0].c)} 50%,${okColor(sj[1].c)} 50%)` : okColor(sj[0].c);
+  const badge = t => { const k = okColor(t.c); return `<span class="bd tp" style="--bc:${k};color:${onColor(k)}">${esc(t.k || t.n)}</span>`; };
+  const b = [...(tea.length > 1 ? tea : other).map(badge), tea.length > 1 ? '<span class="bd ttb">TT</span>' : '', c.h ? `<span class="bd h">${esc(c.h)}</span>` : '', c.z ? `<span class="bd">${esc(c.z)}</span>` : '', ...(c.g || []).map(g => `<span class="bd g">${esc(g)}</span>`)].join('');
+  return `<div class="lc${tea.length > 1 ? ' tt' : tc.length ? ' tint' : ''}" style="--sb:${strip};${tc[0] ? `--tt:${tc[0]};` : ''}${tc[1] ? `--tt2:${tc[1]};` : ''}" data-drag="lesson"><span class="lcn">${sj.map(x => esc(two ? x.k || x.n : x.n)).join(' | ')}</span>${b ? `<span class="lcm">${b}</span>` : ''}${c.n ? `<span class="lcx">${ic('pen')}${esc(c.n)}</span>` : ''}</div>`;
+}
+function plDraw() {
+  const P = [...S.plan.periods].sort((a, b) => mins(a.from) - mins(b.from)), td = new Date().getDay(), D = [1, 2, 3, 4, 5];
+  plGrid.style.gridTemplateRows = 'auto ' + P.map(p => p.brk ? 'auto' : 'minmax(70px,1fr)').join(' ');
+  plGrid.innerHTML = '<span></span>' + D.map(x => `<span class="plh2${x === td ? ' td' : ''}">${WD[x]}</span>`).join('') + P.map(p => p.brk
+    ? `<span class="plbk">${esc(p.brk)} <small>${esc(p.from)}–${esc(p.to)}</small></span>`
+    : `<span class="plti"><b>${esc(p.from)}</b><small>${esc(p.to)}</small></span>` + D.map(x => {
+      const c = (S.plan.week[x] || {})[p.id], on = plSel && plSel.wd === x && plSel.pid === p.id, has = c && c.s && c.s.length;
+      return `<div class="pc2${on ? ' sel' : ''}${has ? '' : ' free'}" data-wd="${x}" data-p="${esc(p.id)}" title="${WD[x]}, ${esc(p.from)}">${has ? plCard(c) : ''}</div>`;
+    }).join('')).join('');
+}
+function plPalette() {
+  const cnt = {};
+  Object.values(S.plan.week).forEach(w => Object.values(w || {}).forEach(c => (c && c.s || []).forEach(n => { cnt[n] = (cnt[n] || 0) + (c.s.length > 1 ? .5 : 1); })));
+  $('#plSubj').innerHTML = S.plan.subjects.map(x => { const c = okColor(x.c); return `<span class="pch" data-drag="subj" data-n="${esc(x.n)}" style="--sc:${c};--fc:${onColor(c)}">${esc(x.n)}<b>${half(cnt[x.n] || 0)}</b></span>`; }).join('');
+  $('#plTeach').innerHTML = S.plan.teachers.map(t => `<span class="ptc" data-drag="teach" data-id="${esc(t.id)}" style="--tc2:${okColor(t.c)}"><i></i>${esc(t.n)}${t.main ? ' <small>Klasse</small>' : ''}</span>`).join('');
+}
+function plInsp() {
+  if (!plSel) {
+    plInspEl.innerHTML = '<h3>Lektion</h3><p class="hint small">Eine Lektion antippen, um Lehrperson, Halle, Hinweise und eine Notiz einzutragen. Ziehen verschiebt. Auf eine belegte Lektion ziehen tauscht die beiden. Mit gedrückter Alt-Taste wird kopiert.</p>';
+    return;
+  }
+  const { wd, pid } = plSel, p = S.plan.periods.find(x => x.id === pid) || {}, c = (S.plan.week[wd] || {})[pid];
+  const head = `<div class="plih"><h3>${WD[wd]}, ${esc(p.from || '')}–${esc(p.to || '')}</h3><button class="ib show" type="button" data-a="desel" aria-label="Auswahl aufheben">${ic('x')}</button></div>`;
+  if (!c || !c.s || !c.s.length) {
+    plInspEl.innerHTML = head + `<p class="hint small">Freie Lektion. Fach antippen oder aus der Liste oben hineinziehen.</p><div class="popg">${S.plan.subjects.map(x => { const k = okColor(x.c); return `<button type="button" data-ns="${esc(x.n)}" style="--sc:${k};--fc:${onColor(k)}">${esc(x.n)}</button>`; }).join('')}</div>`;
+    return;
+  }
+  const names = S.plan.subjects.map(x => x.n);
+  const opts = (sel, none) => (none ? '<option value="">kein zweites Fach</option>' : '') + [...new Set([...names, ...(sel ? [sel] : [])])].map(n => `<option value="${esc(n)}"${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const tt = (c.t || []).length > 1;
+  plInspEl.innerHTML = head + `
+    <label class="fl">Fach<select class="in" data-k="s0">${opts(c.s[0])}</select></label>
+    <label class="fl">Halbklasse: zweites Fach<select class="in" data-k="s1">${opts(c.s[1] || '', true)}</select></label>
+    <div class="fl"><span>Lehrperson${tt ? ' <b class="bd ttb">Team-Teaching</b>' : ''}</span><div class="cks">${S.plan.teachers.map(t => `<button type="button" class="ck${(c.t || []).includes(t.id) ? ' on' : ''}" data-t="${esc(t.id)}"><span class="dot" style="--c:${okColor(t.c)}"></span>${esc(t.n)}</button>`).join('')}</div><span class="hint small">Zwei oder mehr wählen für Team-Teaching.</span></div>
+    ${isSport(c) || c.h ? `<div class="fl"><span>Halle</span><div class="cks">${S.plan.halls.map(h => `<button type="button" class="ck nd${c.h === h ? ' on' : ''}" data-h="${esc(h)}">${esc(h)}</button>`).join('')}<button type="button" class="ck nd" data-a="add" data-w="halls">+ Halle</button></div></div>` : ''}
+    <div class="fl"><span>Hinweise</span><div class="cks">${S.plan.tags.map(g => `<button type="button" class="ck nd${(c.g || []).includes(g) ? ' on' : ''}" data-g="${esc(g)}">${esc(g)}</button>`).join('')}<button type="button" class="ck nd" data-a="add" data-w="tags">+ Hinweis</button></div></div>
+    <label class="fl">Notiz <b>Nur hier sichtbar, nicht auf der Tafel</b><textarea class="in ta" rows="3" data-k="n" placeholder="z. B. Mia ab 14 Uhr in der Logopädie">${esc(c.n || '')}</textarea></label>
+    <label class="fl">Zusatz auf der Tafel<input class="in" type="text" data-k="z" value="${esc(c.z || '')}" maxlength="12" placeholder="z. B. Raum 12" autocomplete="off"></label>
+    <div class="frm"><button class="btn g warn" type="button" data-a="del">Lektion entfernen</button></div>`;
+}
+function plDone() { save(); plDraw(); plPalette(); plInsp(); }
+function plApply(src, to, add) {
+  const W = S.plan.week, row = W[to.wd] = W[to.wd] || {}, cur = row[to.pid];
+  if (src.kind === 'teach') {
+    if (!cur) { toast('Zuerst ein Fach in dieses Feld ziehen.'); return; }
+    plSnap();
+    if (add) { cur.t = [...new Set([...(cur.t || []), src.id])]; } else cur.t = [src.id];
+  } else if (src.kind === 'subj') {
+    plSnap();
+    if (cur) cur.s = [src.n]; else row[to.pid] = { s: [src.n] };
+  } else {
+    if (src.wd === to.wd && src.pid === to.pid) return;
+    const from = W[src.wd] = W[src.wd] || {}, a = from[src.pid]; if (!a) return;
+    plSnap();
+    if (add) row[to.pid] = JSON.parse(JSON.stringify(a));
+    else { if (cur) from[src.pid] = cur; else delete from[src.pid]; row[to.pid] = a; }
+  }
+  plSel = { wd: to.wd, pid: to.pid }; plDone();
+}
+/* Ziehen und Ablegen mit Maus, Stift oder Finger */
+function plEnd() {
+  document.removeEventListener('pointermove', plMove); document.removeEventListener('pointerup', plUp); document.removeEventListener('pointercancel', plEnd);
+  if (plDrag) { if (plDrag.g) plDrag.g.remove(); plDrag.el.classList.remove('dragging'); if (plDrag.tgt) plDrag.tgt.classList.remove('over', 'swap'); }
+  plEl.classList.remove('isdrag', 'dl'); plDrag = null;
+}
+function plMove(e) {
+  const d = plDrag; if (!d) return;
+  if (!d.on) {
+    if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return;
+    d.on = true; d.g = d.el.cloneNode(true); d.g.classList.add('ghost');
+    Object.assign(d.g.style, { width: d.w + 'px', height: d.h + 'px' });
+    document.body.append(d.g); d.el.classList.add('dragging'); plEl.classList.add('isdrag'); if (d.src.kind === 'lesson') plEl.classList.add('dl');
+  }
+  e.preventDefault();
+  d.g.style.left = (e.clientX - d.dx) + 'px'; d.g.style.top = (e.clientY - d.dy) + 'px';
+  const hit = document.elementFromPoint(e.clientX, e.clientY), tgt = hit && hit.closest('#pl .pc2, #plTrash');
+  if (tgt !== d.tgt) {
+    if (d.tgt) d.tgt.classList.remove('over', 'swap');
+    d.tgt = tgt;
+    if (tgt) tgt.classList.add(tgt.id !== 'plTrash' && d.src.kind === 'lesson' && !tgt.classList.contains('free') && !e.altKey ? 'swap' : 'over');
+  }
+}
+function plUp(e) {
+  const d = plDrag; plEnd(); if (!d) return;
+  const add = e.altKey || e.shiftKey;
+  if (!d.on) {
+    if (d.src.kind === 'lesson') { plSel = { wd: d.src.wd, pid: d.src.pid }; plDraw(); plInsp(); }
+    else if (plSel) plApply(d.src, plSel, add);
+    else toast(d.src.kind === 'subj' ? 'Fach in ein Feld ziehen oder zuerst ein Feld antippen.' : 'Auf eine Lektion ziehen oder zuerst eine Lektion antippen.');
+    return;
+  }
+  if (!d.tgt) return;
+  if (d.tgt.id === 'plTrash') {
+    if (d.src.kind !== 'lesson') return;
+    plSnap(); delete S.plan.week[d.src.wd][d.src.pid];
+    if (plSel && plSel.wd === d.src.wd && plSel.pid === d.src.pid) plSel = null;
+    plDone(); toast('Lektion entfernt.', 'Rückgängig', plUndoDo); return;
+  }
+  plApply(d.src, { wd: +d.tgt.dataset.wd, pid: d.tgt.dataset.p }, add);
+}
+plEl.addEventListener('pointerdown', e => {
+  const el = e.target.closest('[data-drag]'); if (!el || e.button > 0) return;
+  const k = el.dataset.drag, cell = el.closest('.pc2');
+  const src = k === 'lesson' ? { kind: k, wd: +cell.dataset.wd, pid: cell.dataset.p } : k === 'subj' ? { kind: k, n: el.dataset.n } : { kind: k, id: el.dataset.id };
+  const r = el.getBoundingClientRect();
+  plDrag = { src, el, x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height, on: false, tgt: null };
+  document.addEventListener('pointermove', plMove); document.addEventListener('pointerup', plUp); document.addEventListener('pointercancel', plEnd);
+});
+plGrid.addEventListener('click', e => {
+  const cell = e.target.closest('.pc2.free'); if (!cell) return;
+  plSel = { wd: +cell.dataset.wd, pid: cell.dataset.p }; plDraw(); plInsp();
+});
+const plCell = () => plSel && (S.plan.week[plSel.wd] || {})[plSel.pid];
+plInspEl.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.a === 'desel') { plSel = null; plDraw(); plInsp(); return; }
+  if (b.dataset.ns) { plApply({ kind: 'subj', n: b.dataset.ns }, plSel, false); return; }
+  const c = plCell(); if (!c) return;
+  if (b.dataset.a === 'add') {
+    const w = b.dataset.w, inp = document.createElement('input');
+    inp.className = 'in plnew'; inp.placeholder = w === 'halls' ? 'Name der Halle' : 'z. B. Therapie'; inp.maxLength = 16; inp.dataset.w = w;
+    b.replaceWith(inp); inp.focus(); return;
+  }
+  if (b.dataset.a === 'del') { plSnap(); delete S.plan.week[plSel.wd][plSel.pid]; plDone(); toast('Lektion entfernt.', 'Rückgängig', plUndoDo); return; }
+  plSnap();
+  if (b.dataset.t) { const t = new Set(c.t || []); t.has(b.dataset.t) ? t.delete(b.dataset.t) : t.add(b.dataset.t); c.t = [...t]; if (!c.t.length) delete c.t; }
+  if (b.dataset.h) { if (c.h === b.dataset.h) delete c.h; else c.h = b.dataset.h; }
+  if (b.dataset.g) { const g = new Set(c.g || []); g.has(b.dataset.g) ? g.delete(b.dataset.g) : g.add(b.dataset.g); c.g = [...g]; if (!c.g.length) delete c.g; }
+  plDone();
+});
+plInspEl.addEventListener('keydown', e => {
+  const inp = e.target.closest('.plnew'); if (!inp || e.key !== 'Enter') return;
+  e.preventDefault();
+  const v = inp.value.trim(), c = plCell(); if (!v || !c) { plInsp(); return; }
+  plSnap();
+  const list = S.plan[inp.dataset.w]; if (!list.includes(v)) list.push(v);
+  if (inp.dataset.w === 'halls') c.h = v; else c.g = [...new Set([...(c.g || []), v])];
+  plDone();
+});
+plInspEl.addEventListener('change', e => {
+  const k = e.target.dataset.k, c = plCell(); if (!c || (k !== 's0' && k !== 's1')) return;
+  plSnap();
+  const s0 = $('[data-k=s0]', plInspEl).value, s1 = $('[data-k=s1]', plInspEl).value;
+  c.s = [s0, s1 && s1 !== s0 ? s1 : ''].filter(Boolean);
+  plDone();
+});
+plInspEl.addEventListener('focusin', e => { if (e.target.matches('[data-k=n],[data-k=z]')) plSnapText = false; });
+plInspEl.addEventListener('input', e => {
+  const k = e.target.dataset.k, c = plCell(); if (!c || (k !== 'n' && k !== 'z')) return;
+  if (!plSnapText) { plSnap(); plSnapText = true; }
+  const v = k === 'z' ? e.target.value.trim().slice(0, 12) : e.target.value;
+  if (v.trim()) c[k] = v; else delete c[k];
+  save(); plDraw();
+});
+$('#plUndo').onclick = plUndoDo;
+$('#plDone').onclick = closePlanner;
+$('#plTimes').onclick = () => openPlan();
+/* Lehrpersonen verwalten */
+const dT = $('#dlgT');
+function fillT() {
+  $('#tList').innerHTML = S.plan.teachers.map((t, i) => `<div class="prow" data-i="${i}"><input class="clr" type="color" data-k="c" value="${okColor(t.c)}" aria-label="Farbe"><input class="in" type="text" data-k="n" value="${esc(t.n)}" aria-label="Name" autocomplete="off"><input class="in kz" type="text" data-k="k" value="${esc(t.k || '')}" maxlength="4" aria-label="Kürzel"><label class="cb" title="Klassenlehrperson (ohne Farbmarkierung)"><input type="radio" name="tmain" data-k="main"${t.main ? ' checked' : ''}>Klasse</label><button class="mb" type="button" data-a="del" aria-label="Entfernen">${ic('trash')}</button></div>`).join('');
+}
+$('#plTeachEdit').onclick = () => { fillT(); dT.showModal(); };
+$('#tList').addEventListener('change', e => {
+  const r = e.target.closest('.prow'); if (!r) return;
+  const t = S.plan.teachers[+r.dataset.i], k = e.target.dataset.k, v = e.target.value.trim();
+  if (k === 'c') t.c = okColor(v);
+  if (k === 'n') t.n = v || 'Lehrperson';
+  if (k === 'k') t.k = v.slice(0, 4) || t.n.slice(0, 2);
+  if (k === 'main') S.plan.teachers.forEach(x => { if (x === t) x.main = true; else delete x.main; });
+  save();
+});
+$('#tList').addEventListener('click', e => {
+  const b = e.target.closest('[data-a=del]'); if (!b) return;
+  if (S.plan.teachers.length < 2) { toast('Mindestens eine Lehrperson muss bleiben.'); return; }
+  const t = S.plan.teachers.splice(+b.closest('.prow').dataset.i, 1)[0];
+  if (t.main) S.plan.teachers[0].main = true;
+  const drop = c => { if (c && c.t) { c.t = c.t.filter(x => x !== t.id); if (!c.t.length) delete c.t; } };
+  Object.values(S.plan.week).forEach(w => Object.values(w || {}).forEach(drop));
+  Object.values(S.plan.days).forEach(d => Object.values((d && d.sub) || {}).forEach(drop));
+  save(); fillT();
+});
+$('#tAdd').onclick = () => {
+  S.plan.teachers.push({ id: 't' + uid(), n: 'Neue Lehrperson', k: 'NL', c: GC[(S.plan.teachers.length + 3) % GC.length] });
+  save(); fillT(); const ins = $$('#tList [data-k=n]'); ins[ins.length - 1].select();
+};
+dT.addEventListener('close', () => { save(); plRefresh(); rerender(['plan']); });
 
 /* ---------- Meine To-dos: nur für die Lehrperson, standardmässig zu ---------- */
 const lpEl = $('#lp'), lpList = $('#lpList'), lpIn = $('#lpIn');
@@ -1605,7 +1847,7 @@ function applyRemote(str) {
   applyLook();
   S.widgets.forEach(mount);
   empty();
-  lpDraw(); lpPriv();
+  lpDraw(); lpPriv(); plRefresh();
   S.dock = S.dock !== false; $('#dock').hidden = !S.dock; $('#dockTab').hidden = S.dock;
   if (bgChanged) setMedia(); else look();
   lastCloud = JSON.stringify(S);

@@ -33,9 +33,21 @@ Der Stundenplan ist mit deinem Plan der 5. Klasse vorausgefüllt (Zeiten, Fäche
 - **Freie Lektionen**: Leere Lektionen vor der ersten und nach der letzten Lektion des Tages werden ausgeblendet, z. B. der freie Mittwochnachmittag. Fährst du mit der Maus über das Fenster, erscheint unten „Leere Lektionen zeigen“, damit du dort trotzdem ein Fach eintragen kannst.
 - **Fach wählen**: Ein leeres Feld (+) oder ein Fach anklicken. Dann wählst du, ob die Änderung **nur für diesen Tag** gilt (z. B. Ausfall oder Stellvertretung) oder **jede Woche**. Dazu gibt es „Halbklassen“ für zwei Fächer gleichzeitig, einen Zusatz wie „H1“ und die violette Markierung.
 - **Woche**: Das Raster-Symbol oben wechselt zur Wochenansicht Montag bis Freitag. Ein Klick auf ein Feld ändert den Wochenplan.
-- **Bearbeiten**: Das Regler-Symbol öffnet Titel, Lektionszeiten, Pausen und die Fächerliste mit Farben und Kurzformen.
+- **Planen**: Das Regler-Symbol öffnet „Stundenplan planen“ (siehe unten).
 
 Der Stundenplan wird mit der Tafel gespeichert. Schließt du das Fenster, bleibt er erhalten.
+
+### Stundenplan planen
+
+Eine eigene Vollbild-Ansicht für dich, mit dem Wochenplan Montag bis Freitag in deinen Lektionszeiten.
+
+- **Ziehen und Ablegen** mit Maus, Stift oder Finger: Eine Lektion auf ein freies Feld ziehen verschiebt sie. Auf eine belegte Lektion ziehen tauscht die beiden. Mit gedrückter Alt-Taste wird kopiert. Beim Ziehen erscheint unten „Hierher ziehen zum Entfernen“.
+- **Fächer** aus der Seitenleiste in ein Feld ziehen. Die Zahl am Fach zeigt, wie oft es pro Woche vorkommt (½ bei Halbklassen).
+- **Lehrpersonen** unter „Lehrpersonen bearbeiten“ anlegen, jede mit eigener Farbe und Kürzel. Auf eine Lektion ziehen teilt sie zu. Mit Alt kommt sie dazu, das ergibt Team-Teaching. Lektionen anderer Lehrpersonen sind in deren Farbe eingefärbt, die Klassenlehrperson bleibt ohne Farbe.
+- **Lektion antippen** öffnet rechts: Fach, zweites Fach für Halbklassen, Lehrperson(en), Halle bei Turnstunden, Hinweise (Logo, DaZ, IF oder eigene), eine Notiz und einen Zusatz für die Tafel.
+- **Rückgängig** oben rechts oder mit Cmd/Strg+Z. **Zeiten und Fächer** öffnet Lektionszeiten, Pausen und Fächerliste.
+
+Hinweise und Notizen zu einzelnen Kindern sind nur in dieser Ansicht sichtbar, nicht auf der projizierten Tafel. Dort erscheinen Fach, Halle und ein Farbrand für andere Lehrpersonen.
 
 ## Meine To-dos (nur für dich)
 
