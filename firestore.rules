@@ -1,10 +1,20 @@
 rules_version = '2';
 
-// Jede Lehrperson darf nur ihre eigene Tafel lesen und schreiben.
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Jede Lehrperson darf nur ihre eigene Tafel lesen und schreiben.
     match /tafeln/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Geteilte Planer: Wer den Link (die lange, zufällige ID) kennt, darf lesen und ändern, ohne Login.
+    // Auflisten ist verboten, damit niemand fremde Links finden kann. Löschen geht nur über "Teilen beenden".
+    match /planer/{id} {
+      allow get: if id.size() >= 16;
+      allow list, delete: if false;
+      allow create, update: if id.size() >= 16
+        && request.resource.data.keys().hasOnly(['plan', 'by', 'updated', 'ended'])
+        && (!('plan' in request.resource.data) || (request.resource.data.plan is string && request.resource.data.plan.size() < 500000));
     }
   }
 }

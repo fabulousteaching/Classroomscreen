@@ -70,6 +70,18 @@ Geplante Wochen bleiben gut ein Jahr gespeichert, danach werden sie automatisch 
 
 **Als PDF exportieren** oben im Planer: Wochen ankreuzen (auch der Grundplan geht) und wählen, ob „Was machen wir?“ sowie Notizen und Hinweise mitkommen. Jede Woche wird eine Seite A4 quer, mit Datum, Lehrpersonen-Farben, Hallen und Team-Teaching. Die PDF wird direkt heruntergeladen. Notizen können Namen von Kindern enthalten, also nur weitergeben, wenn das in Ordnung ist.
 
+#### Per Link teilen
+
+**Teilen** oben im Planer, dann **Link erstellen**. Wer den Link öffnet, landet direkt in diesem Planer und kann ihn sehen und bearbeiten, ohne Konto. Änderungen erscheinen bei allen nach wenigen Sekunden.
+
+- Geteilt werden Grundplan, geplante Wochen, „Was machen wir?“, Zeiten, Fächer und Lehrpersonen.
+- **Hinweise** (Logo, DaZ, IF …) und **Notizen** an Lektionen werden nicht geteilt. Sie bleiben nur bei dir, am selben Platz im Plan.
+- Wer den Link von dir bekommt, arbeitet als Gast: Auf seiner eigenen Tafel wird nichts gespeichert oder verändert. „Zur eigenen Tafel“ führt zurück.
+- Wer den Link hat, kann alles ändern. Gib ihn nur an Personen weiter, denen du das zutraust. Ändern zwei Personen im selben Moment, gilt die letzte Änderung.
+- **Teilen beenden** im selben Fenster löscht den geteilten Plan auf dem Server. Der Link funktioniert dann nicht mehr, dein Plan bleibt.
+
+Gespeichert wird der geteilte Plan in der Firestore-Datenbank (Sammlung `planer`). Dafür müssen die Regeln aus [`firestore.rules`](firestore.rules) in Firebase veröffentlicht sein (siehe „Login einrichten“, Schritt 4).
+
 ## Meine To-dos (nur für dich)
 
 Eine eigene Liste für die Lehrperson, getrennt von den Aufgaben der Klasse. Sie liegt nicht auf der Tafel, sondern in einer Seitenleiste:
@@ -126,7 +138,9 @@ Der Login läuft über Google Firebase (kostenloser Spark-Tarif reicht).
 4. **Build → Firestore Database → Create database**: Standort **europe-west6 (Zürich)**, „Production mode“. Danach unter **Rules** den Inhalt der Datei [`firestore.rules`](firestore.rules) einfügen und **Publish**.
 5. **Projekteinstellungen** (Zahnrad) → **Deine Apps** → Web-Symbol `</>` → App registrieren (Hosting nicht nötig). Die angezeigten Werte (`apiKey`, `authDomain`, `projectId` …) in [`firebase-config.js`](firebase-config.js) eintragen.
 
-Die Werte in `firebase-config.js` sind nicht geheim. Geschützt sind die Daten durch die Firestore-Regeln: Jede Person kann nur ihre eigene Tafel lesen und schreiben.
+Die Werte in `firebase-config.js` sind nicht geheim. Geschützt sind die Daten durch die Firestore-Regeln: Jede Person kann nur ihre eigene Tafel lesen und schreiben. Geteilte Planer kann nur öffnen, wer den Link mit der langen, zufälligen Kennung kennt. Auflisten oder Suchen ist gesperrt.
+
+Ändert sich `firestore.rules` (zum Beispiel für das Teilen), den neuen Inhalt wieder unter **Firestore Database → Rules** einfügen und **Publish** drücken.
 
 Datenschutz: Mit dem Login liegen auch die Klassenlisten (Vornamen) in deinem Firebase-Projekt. Prüfe, ob das an deiner Schule erlaubt ist, oder trage nur Kürzel ein.
 

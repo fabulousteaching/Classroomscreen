@@ -77,6 +77,7 @@ const P = {
   eyeoff: '<path d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
   login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
   sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.7-1 1.3-2-.5-1.1.3-2.3 1.5-2.3H17a4 4 0 0 0 4-4C21 7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/>',
@@ -856,7 +857,13 @@ let saveT = 0, warned = false;
 /* Konto-Zustand (Firebase), hier oben, weil flush() ihn braucht */
 const CID = uid();
 let fb = null, fbUser = null, cloudT = 0, lastCloud = '', cloudSt = { s: 'off' }, unsub = null, pendingRemote = null;
+/* Geteilter Planer: Link wie …/#planer=abc… Wer nicht selbst geteilt hat, ist Gast:
+   Dann wird nichts auf dem Gerät oder im Konto gespeichert, die eigene Tafel bleibt unberührt. */
+const SHARE_IN = (/[#&]planer=([A-Za-z0-9]{16,40})\b/.exec(location.hash) || [])[1] || null;
+const GUEST = SHARE_IN && !(S.plan && S.plan.share === SHARE_IN) ? SHARE_IN : null;
+let shId = null, shT = 0;
 function writeLocal() {
+  if (GUEST) return;
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch (e) { if (!warned) { warned = true; toast('Speichern nicht möglich: Der Browser-Speicher ist voll oder gesperrt.'); } }
 }
@@ -864,10 +871,11 @@ function flush() {
   clearTimeout(saveT); saveT = 0;
   S.vp = [innerWidth, innerHeight];
   writeLocal();
-  if (fbUser) { clearTimeout(cloudT); cloudT = setTimeout(pushCloud, 1200); }
+  if (fbUser && !GUEST) { clearTimeout(cloudT); cloudT = setTimeout(pushCloud, 1200); }
+  if (shId) shQueue();
 }
 function save() { clearTimeout(saveT); saveT = setTimeout(flush, 300); }
-const leaving = () => { if (saveT) flush(); if (cloudT) pushCloud(); };
+const leaving = () => { if (saveT) flush(); if (cloudT) pushCloud(); if (shT) shPush(); };
 addEventListener('pagehide', leaving);
 addEventListener('visibilitychange', () => { if (document.hidden) leaving(); });
 
@@ -1638,11 +1646,14 @@ function openPlanner() {
   if (plWk === undefined) { const k = dkey(monOf(today0())); plWk = S.plan.weeks[k] ? k : null; }
   plEl.classList.add('open'); plEl.inert = false; $('#plUndo').disabled = true; plRefresh();
 }
-function closePlanner() { plEl.classList.remove('open'); plEl.inert = true; rerender(['plan']); }
+function closePlanner() {
+  /* Gäste gehen zurück zu ihrer eigenen Tafel (ohne den geteilten Plan) */
+  if (GUEST) { Promise.resolve(shT ? shPush() : 0).finally(() => { location.href = location.pathname + location.search; }); return; }
+  plEl.classList.remove('open'); plEl.inert = true; rerender(['plan']); }
 function plRefresh() {
   if (!plIsOpen()) return;
   if (plWk && !S.plan.weeks[plWk]) { plWk = null; plSel = null; }
-  $('#plSub').textContent = S.plan.title || 'Wochenplan';
+  shSub();
   plTabs(); plHead(); plDraw(); plPalette(); plInsp(); plSize();
 }
 /* Höhe der Kopfzeile für die mitlaufende Seitenleiste; ohne Maus ist "+ Thema" immer sichtbar */
@@ -1756,8 +1767,8 @@ function plInsp() {
     <label class="fl">Halbklasse: zweites Fach<select class="in" data-k="s1">${opts(c.s[1] || '', true)}</select></label>
     <div class="fl"><span>Lehrperson${tt ? ' <b class="bd ttb">Team-Teaching</b>' : ''}</span><div class="cks">${S.plan.teachers.map(t => `<button type="button" class="ck${(c.t || []).includes(t.id) ? ' on' : ''}" data-t="${esc(t.id)}"><span class="dot" style="--c:${okColor(t.c)}"></span>${esc(t.n)}</button>`).join('')}</div><span class="hint small">Zwei oder mehr wählen für Team-Teaching.</span></div>
     ${isSport(c) || c.h ? `<div class="fl"><span>Halle</span><div class="cks">${S.plan.halls.map(h => `<button type="button" class="ck nd${c.h === h ? ' on' : ''}" data-h="${esc(h)}">${esc(h)}</button>`).join('')}<button type="button" class="ck nd" data-a="add" data-w="halls">+ Halle</button></div></div>` : ''}
-    <div class="fl"><span>Hinweise</span><div class="cks">${S.plan.tags.map(g => `<button type="button" class="ck nd${(c.g || []).includes(g) ? ' on' : ''}" data-g="${esc(g)}">${esc(g)}</button>`).join('')}<button type="button" class="ck nd" data-a="add" data-w="tags">+ Hinweis</button></div></div>
-    <label class="fl">Notiz <b>Nur hier sichtbar, nicht auf der Tafel</b><textarea class="in ta" rows="3" data-k="n" placeholder="z. B. Mia ab 14 Uhr in der Logopädie">${esc(c.n || '')}</textarea></label>
+    ${GUEST ? '' : `<div class="fl"><span>Hinweise${shId ? ' <b>Nur für dich, wird nicht geteilt</b>' : ''}</span><div class="cks">${S.plan.tags.map(g => `<button type="button" class="ck nd${(c.g || []).includes(g) ? ' on' : ''}" data-g="${esc(g)}">${esc(g)}</button>`).join('')}<button type="button" class="ck nd" data-a="add" data-w="tags">+ Hinweis</button></div></div>
+    <label class="fl">Notiz <b>${shId ? 'Nur für dich, wird nicht geteilt' : 'Nur hier sichtbar, nicht auf der Tafel'}</b><textarea class="in ta" rows="3" data-k="n" placeholder="z. B. Mia ab 14 Uhr in der Logopädie">${esc(c.n || '')}</textarea></label>`}
     <label class="fl">Zusatz auf der Tafel<input class="in" type="text" data-k="z" value="${esc(c.z || '')}" maxlength="12" placeholder="z. B. Raum 12" autocomplete="off"></label>
     <div class="frm"><button class="btn g warn" type="button" data-a="del">Lektion entfernen</button></div>`;
 }
@@ -2310,6 +2321,7 @@ function applyRemote(str) {
   if (bgChanged) setMedia(); else look();
   lastCloud = JSON.stringify(S);
   writeLocal();
+  shAfterTafel();
   return true;
 }
 /* Änderungen von einem anderen Gerät warten, solange hier gerade getippt wird */
@@ -2336,6 +2348,7 @@ async function pushCloud() {
   catch (e) { cloud('err', errText(e)); }
 }
 async function onUser(u) {
+  if (GUEST) return;
   fbUser = u;
   if (unsub) { unsub(); unsub = null; }
   if (!u) { cloud('off'); return; }
@@ -2425,6 +2438,173 @@ accEl.addEventListener('click', e => {
 });
 $('#bAcc').onclick = () => { accountUI(); dA.showModal(); };
 
+/* ---------- Planer teilen: Link für alle, ohne Login (Firestore "planer/{id}") ---------- */
+/* Geteilt werden Grundplan, Wochen, Tage mit „Was machen wir?“, Zeiten, Fächer und Lehrpersonen.
+   Hinweise (g) und Notizen (n) an Lektionen bleiben nur bei der Person, die geteilt hat. */
+const dS = $('#dlgS'), shBody = $('#shBody'), PRIV = ['g', 'n'];
+let shUnsub = null, shLast = '', shPending = null, shRT = 0, shSt = { s: '' }, shGone = false, shReady = false;
+const shRef = id => fb.db.collection('planer').doc(id);
+const shLink = id => location.origin + location.pathname + '#planer=' + id;
+function shNewId() {
+  const A = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint8Array(22);
+  crypto.getRandomValues(a);
+  return Array.from(a, b => A[b % A.length]).join('');
+}
+/* Alle Lektionen eines Plans mit ihrem Platz, z. B. "w/1/p3", "k2027-01-04/2/p5", "d2027-01-05/p2" */
+function cellSlots(p, f) {
+  const each = (pre, r) => Object.entries(r || {}).forEach(([pid, c]) => { if (c && typeof c === 'object') f(pre + pid, c); });
+  Object.entries(p.week || {}).forEach(([wd, r]) => each(`w/${wd}/`, r));
+  Object.entries(p.weeks || {}).forEach(([k, w]) => Object.entries((w && w.d) || {}).forEach(([wd, r]) => each(`k${k}/${wd}/`, r)));
+  Object.entries(p.days || {}).forEach(([k, d]) => each(`d${k}/`, d && d.sub));
+}
+function shOut(p) {
+  const o = JSON.parse(JSON.stringify(p)); delete o.share;
+  cellSlots(o, (k, c) => PRIV.forEach(x => { delete c[x]; }));
+  return JSON.stringify(o);
+}
+function shErr(e) {
+  const c = (e && e.code) || '';
+  if (/permission-denied/.test(c)) return 'Keine Berechtigung. Sind die neuen Firestore-Regeln veröffentlicht? (siehe Anleitung)';
+  if (/unavailable|network/.test(c)) return 'Keine Verbindung. Es wird automatisch erneut versucht.';
+  return 'Speichern fehlgeschlagen' + (c ? ' (' + c + ')' : '') + '.';
+}
+function shState(s, msg) { shSt = { s, msg, t: s === 'ok' ? Date.now() : shSt.t }; shSub(); if (dS.open) shDlg(); }
+function shSub() {
+  const el = $('#plSub'); if (!el) return;
+  const t = GUEST ? 'Geteilter Planer' : S.plan.title || 'Wochenplan';
+  const st = !shId ? '' : shGone ? 'Link ungültig oder Teilen beendet'
+    : shSt.s === 'err' ? shSt.msg : shSt.s === 'sync' ? 'wird gespeichert …' : shSt.s === 'load' ? 'wird geladen …' : GUEST ? 'Änderungen sehen alle mit dem Link' : 'geteilt, Änderungen sehen alle mit dem Link';
+  el.textContent = st ? t + ' · ' + st : t;
+  el.classList.toggle('err', !!shId && (shGone || shSt.s === 'err'));
+  $('#plShare').innerHTML = ic('link') + (shId ? 'Geteilt' : 'Teilen');
+  $('#plShare').classList.toggle('on', !!shId);
+}
+function shQueue() { if (!shId || shGone) return; clearTimeout(shT); shT = setTimeout(shPush, 700); }
+async function shPush() {
+  clearTimeout(shT); shT = 0;
+  /* Erst senden, wenn der Stand vom Server da ist, sonst würde er überschrieben */
+  if (!shId || shGone || !shReady || !fb) return;
+  const id = shId, st = shOut(S.plan);
+  if (st === shLast) return;
+  if (st.length > 400000) { shState('err', 'Der Plan ist zu groß zum Teilen.'); return; }
+  shState('sync');
+  try { await shRef(id).set({ plan: st, by: CID, updated: window.firebase.firestore.FieldValue.serverTimestamp() }); if (id === shId) { shLast = st; shState('ok'); } }
+  catch (e) { shState('err', shErr(e)); }
+}
+/* Plan vom Server übernehmen. Eigene Hinweise und Notizen bleiben am selben Platz erhalten. */
+function shIn(str) {
+  let np; try { np = JSON.parse(str); } catch (e) { return false; }
+  if (!np || !Array.isArray(np.periods) || !Array.isArray(np.subjects)) return false;
+  if (!GUEST) {
+    const keep = {};
+    cellSlots(S.plan, (k, c) => { const v = {}; PRIV.forEach(x => { if (c[x] !== undefined) v[x] = c[x]; }); if (Object.keys(v).length) keep[k] = v; });
+    cellSlots(np, (k, c) => { if (keep[k]) Object.assign(c, keep[k]); });
+    np.share = shId;
+  }
+  const P = planFix(np);
+  Object.keys(S.plan).forEach(k => { delete S.plan[k]; });
+  Object.assign(S.plan, P);
+  if (GUEST && !shLast) { const k = dkey(monOf(today0())); plWk = S.plan.weeks[k] ? k : null; plSel = null; }
+  shLast = str;
+  /* Rückgängig würde sonst die Änderungen der anderen zurückdrehen */
+  plUndo = []; $('#plUndo').disabled = true;
+  closePop(); save(); plRefresh(); rerender(['plan']);
+  return true;
+}
+function shTry() {
+  clearTimeout(shRT);
+  if (!shPending) return;
+  if (plIsOpen() && editing() && Date.now() - lastKey < 5000) { shRT = setTimeout(shTry, 1500); return; }
+  const s = shPending; shPending = null;
+  const first = !shLast;
+  if (shIn(s) && !first) toast(GUEST ? 'Der Planer wurde von jemand anderem geändert.' : 'Jemand hat den geteilten Planer geändert.');
+}
+document.addEventListener('focusout', () => { if (shPending) shRT = setTimeout(shTry, 80); });
+function shListen() {
+  if (shUnsub) { shUnsub(); shUnsub = null; }
+  if (!shId || !fb) return;
+  const id = shId;
+  shUnsub = shRef(id).onSnapshot(s => {
+    if (id !== shId || s.metadata.hasPendingWrites) return;
+    const v = s.data();
+    shReady = true;
+    if (!v || v.ended || !v.plan) {
+      if (GUEST) { shGone = true; plEl.classList.remove('wait'); shSub(); return; }
+      if (v && v.ended) { shStop(true); toast('Das Teilen dieses Planers wurde beendet.'); }
+      else if (!v) { shLast = ''; shPush(); }
+      return;
+    }
+    if (GUEST) plEl.classList.remove('wait');
+    if (shSt.s === 'load') shState('ok');
+    if (v.by === CID || v.plan === shLast) return;
+    shPending = v.plan; shTry();
+  }, e => { plEl.classList.remove('wait'); shState('err', shErr(e)); });
+}
+/* Welcher geteilte Plan gilt auf diesem Gerät? Gast: der aus dem Link, sonst der selbst geteilte */
+function shSync() {
+  const want = GUEST || (S.plan && S.plan.share) || null;
+  if (want === shId) return;
+  if (shUnsub) { shUnsub(); shUnsub = null; }
+  shId = want; shLast = ''; shPending = null; shGone = false; shReady = false;
+  shSub();
+  if (!shId) return;
+  shState('load');
+  fbInit().then(f => { if (f) shListen(); else shState('err', 'Der Speicher ist nicht eingerichtet (firebase-config.js).'); }).catch(e => shState('err', shErr(e)));
+}
+/* Kommt die eigene Tafel aus dem Konto, gilt beim geteilten Plan trotzdem der Stand vom Server */
+function shAfterTafel() {
+  const was = shId, last = shLast;
+  shSync();
+  if (shId && shId === was && last) shIn(last);
+}
+async function shMake() {
+  if (!fbReady()) { toast('Der Speicher ist nicht eingerichtet (firebase-config.js).'); return; }
+  const btn = $('[data-a="make"]', shBody); if (btn) btn.disabled = true;
+  try {
+    await fbInit();
+    const id = shNewId(), st = shOut(S.plan);
+    await shRef(id).set({ plan: st, by: CID, updated: window.firebase.firestore.FieldValue.serverTimestamp() });
+    S.plan.share = id; save();
+    shSync(); shLast = st; shReady = true; shState('ok');
+    shDlg();
+  } catch (e) { shState('err', shErr(e)); shDlg(); if (btn) btn.disabled = false; toast(shErr(e)); }
+}
+async function shStop(already) {
+  const id = shId;
+  if (!already && id && fb) {
+    try { await shRef(id).set({ ended: true, by: CID, updated: window.firebase.firestore.FieldValue.serverTimestamp() }); }
+    catch (e) { toast(shErr(e)); return; }
+  }
+  delete S.plan.share; save(); shSync(); plInsp(); shDlg();
+}
+function shDlg() {
+  if (!shId) {
+    shBody.innerHTML = `<p class="hint">Mit einem Link können andere diesen Planer sehen und bearbeiten: Grundplan, geplante Wochen, Lehrpersonen und „Was machen wir?“. Änderungen erscheinen bei allen nach wenigen Sekunden.</p>
+      <p class="msg">Hinweise (Logo, DaZ, IF …) und Notizen an Lektionen werden nicht geteilt. Sie bleiben nur bei dir.</p>
+      <p class="hint small">Wer den Link hat, braucht kein Konto und kann alles ändern. Gib ihn nur Personen weiter, denen du das zutraust.</p>
+      ${shSt.s === 'err' ? `<p class="msg err">${esc(shSt.msg)}</p>` : ''}
+      <div class="frm end"><button class="btn" type="button" data-a="make">${ic('link')}Link erstellen</button></div>`;
+    return;
+  }
+  shBody.innerHTML = `${GUEST ? '<p class="hint">Du bearbeitest einen geteilten Planer. Deine Änderungen sehen alle, die den Link haben. Auf deiner eigenen Tafel wird nichts verändert.</p>'
+      : '<p class="hint">Alle mit diesem Link sehen und bearbeiten den Planer. Hinweise und Notizen an Lektionen bleiben nur bei dir.</p>'}
+    <label class="fl">Link<input class="in" type="text" id="shUrl" readonly value="${esc(shLink(shId))}"></label>
+    ${shSt.s === 'err' || shGone ? `<p class="msg err">${esc(shGone ? 'Dieser Link ist ungültig oder das Teilen wurde beendet.' : shSt.msg)}</p>` : ''}
+    <div class="frm ${GUEST ? 'end' : 'sb'}">${GUEST ? '' : '<button class="btn g warn" type="button" data-a="stop">Teilen beenden</button>'}<button class="btn" type="button" data-a="copy">Link kopieren</button></div>
+    ${GUEST ? '' : '<p class="hint small">„Teilen beenden“ löscht den geteilten Plan auf dem Server, der Link funktioniert dann nicht mehr. Dein eigener Plan bleibt.</p>'}`;
+}
+shBody.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  if (b.dataset.a === 'make') shMake();
+  if (b.dataset.a === 'stop') shStop();
+  if (b.dataset.a === 'copy') {
+    const u = $('#shUrl'), done = () => toast('Link kopiert.');
+    if (navigator.clipboard) navigator.clipboard.writeText(u.value).then(done, () => { u.select(); });
+    else { u.select(); document.execCommand('copy'); done(); }
+  }
+});
+$('#plShare').onclick = () => { shDlg(); dS.showModal(); };
+
 /* ---------- Start ---------- */
 applyLook();
 S.widgets.forEach(mount);
@@ -2435,5 +2615,11 @@ if (!Array.isArray(S.lp)) S.lp = [];
 lpDraw(); lpPriv(); lpOpen(false);
 accountUI(); dockAcc();
 if (fbReady()) fbInit().catch(() => { /* Hinweis steht im Konto-Fenster */ });
-if (first) setTimeout(() => toast('Beispiel-Tafel: Alles lässt sich verschieben, ändern und schließen.'), 600);
+shSync();
+if (SHARE_IN) {
+  /* Link geöffnet: direkt in den Planer. Wer selbst geteilt hat, braucht den Link danach nicht mehr in der Adresse. */
+  if (!GUEST) history.replaceState(null, '', location.pathname + location.search);
+  else { plEl.classList.add('wait'); $('#plDone').textContent = 'Zur eigenen Tafel'; }
+  openPlanner();
+} else if (first) setTimeout(() => toast('Beispiel-Tafel: Alles lässt sich verschieben, ändern und schließen.'), 600);
 }
