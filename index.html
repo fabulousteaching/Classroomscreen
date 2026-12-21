@@ -130,6 +130,7 @@
     <div class="frm">
       <button class="btn g" id="plUndo" type="button" disabled>Rückgängig</button>
       <button class="btn g" id="plTimes" type="button">Zeiten und Fächer</button>
+      <button class="btn g" id="plShare" type="button">Teilen</button>
       <button class="btn g" id="plPdf" type="button">Als PDF exportieren</button>
       <button class="btn" id="plDone" type="button">Fertig</button>
     </div>
@@ -183,6 +184,11 @@
 </dialog>
 
 <div id="pop" role="dialog" aria-modal="false" aria-labelledby="popT" hidden></div>
+
+<dialog id="dlgS" aria-labelledby="dlgSh">
+  <form method="dialog" class="dh"><h2 id="dlgSh">Planer teilen</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
+  <div class="dc" id="shBody"></div>
+</dialog>
 
 <dialog id="dlgA" aria-labelledby="dlgAh">
   <form method="dialog" class="dh"><h2 id="dlgAh">Konto</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
