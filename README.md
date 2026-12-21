@@ -41,7 +41,8 @@ Der Stundenplan wird mit der Tafel gespeichert. Schließt du das Fenster, bleibt
 
 Eine eigene Vollbild-Ansicht für dich, mit dem Wochenplan Montag bis Freitag in deinen Lektionszeiten.
 
-- **Ziehen und Ablegen** mit Maus, Stift oder Finger: Eine Lektion auf ein freies Feld ziehen verschiebt sie. Auf eine belegte Lektion ziehen tauscht die beiden. Mit gedrückter Alt-Taste wird kopiert. Beim Ziehen erscheint unten „Hierher ziehen zum Entfernen“.
+- **Scrollen**: Die ganze Planer-Seite scrollt mit Mausrad, Trackpad oder Finger. Die Seitenleiste läuft mit.
+- **Ziehen und Ablegen** mit Maus, Stift oder Finger (mit dem Finger die Lektion kurz gedrückt halten, dann ziehen): Eine Lektion auf ein freies Feld ziehen verschiebt sie. Auf eine belegte Lektion ziehen tauscht die beiden. Mit gedrückter Alt-Taste wird kopiert. Beim Ziehen erscheint unten „Hierher ziehen zum Entfernen“.
 - **Fächer** aus der Seitenleiste in ein Feld ziehen. Die Zahl am Fach zeigt, wie oft es pro Woche vorkommt (½ bei Halbklassen).
 - **Lehrpersonen** unter „Lehrpersonen bearbeiten“ anlegen, jede mit eigener Farbe und Kürzel. Auf eine Lektion ziehen teilt sie zu. Mit Alt kommt sie dazu, das ergibt Team-Teaching. Lektionen anderer Lehrpersonen sind in deren Farbe eingefärbt, die Klassenlehrperson bleibt ohne Farbe.
 - **Lektion antippen** öffnet rechts: Fach, zweites Fach für Halbklassen, Lehrperson(en), Halle bei Turnstunden, Hinweise (Logo, DaZ, IF oder eigene), eine Notiz und einen Zusatz für die Tafel.
@@ -54,9 +55,12 @@ Hinweise und Notizen zu einzelnen Kindern sind nur in dieser Ansicht sichtbar, n
 Oben im Planer stehen Reiter: **Grundplan** und die einzelnen geplanten Wochen (KW mit Datum).
 
 - **Grundplan**: dein normaler Stundenplan. Er gilt für jede Woche, die du nicht extra planst.
-- **Woche hinzufügen**: Mit den Pfeilen die Kalenderwoche wählen (zum Beispiel nach den Ferien) und festlegen, womit sie beginnt: mit dem Grundplan, als Kopie einer schon geplanten Woche oder leer.
+- **Woche hinzufügen**: Eine oder mehrere Schulwochen ankreuzen (mit Datum, Ferien sind als Trenner eingetragen). „Bis zu den nächsten Ferien“ oder „Bis zu den Sommerferien“ kreuzt alle auf einmal an. Dann festlegen, womit die Wochen beginnen: mit dem Grundplan, als Kopie einer schon geplanten Woche oder leer. Ferientage (z. B. Karfreitag) bleiben leer.
+- **Schulwochen**: Die Reiter heißen „SW 17“ usw. Gezählt wird ab dem Montag nach den Sommerferien, Ferienwochen zählen nicht. Die Ferien stehen unter **Zeiten, Fächer und Ferien** und sind mit dem Ferienplan der Schule Illnau-Effretikon 2026/27 vorausgefüllt.
+- **Thema der Lektion**: In einer geplanten Woche direkt in der Lektion auf „+ Thema“ tippen und schreiben. Das Thema steht im Wochenüberblick und erscheint an diesem Tag auf der Tafel unter „Was machen wir?“.
 - In einer geplanten Woche verschiebst du Lektionen genau wie im Grundplan. Der Grundplan bleibt dabei unverändert.
 - Zu jeder Lektion kannst du **„Was machen wir?“** eintragen. Der Text erscheint an diesem Tag auf der Tafel in der Spalte „Was machen wir?“ und wandert beim Verschieben mit der Lektion mit.
+- **Übersicht** unter dem Wochenplan ausklappen: wie viele Lektionen jede Lehrperson in jeder geplanten Woche unterrichtet (mit Total) und wie viele Lektionen jedes Fach über alle geplanten Wochen hat (mit Schnitt pro Woche).
 - Jede Woche hat eine **Notiz zur Woche** (z. B. Projektwoche) und lässt sich mit **Woche entfernen** löschen (rückgängig machbar).
 - Die Tafel zeigt in einer geplanten Woche genau diesen Plan, auch in der Wochenansicht (dann mit Datum). Änderst du auf der Tafel ein Fach „nur für heute“, landet das in der geplanten Woche.
 
