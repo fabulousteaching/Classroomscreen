@@ -1328,7 +1328,7 @@ function wkRange(m, long) {
   if (m.getMonth() === f.getMonth()) return `${m.getDate()}.–${f.getDate()}. ${F.format(f)}${y}`;
   return `${m.getDate()}. ${F.format(m)}${long && m.getFullYear() !== f.getFullYear() ? ' ' + m.getFullYear() : ''} – ${f.getDate()}. ${F.format(f)}${y}`;
 }
-/* Ferien und Schulwochen. Vorausgefüllt mit dem Ferienplan der Schule Illnau-Effretikon 2026/27, in "Zeiten, Fächer und Ferien" änderbar */
+/* Ferien. Vorausgefüllt mit dem Ferienplan der Schule Illnau-Effretikon 2026/27, in "Zeiten, Fächer und Ferien" änderbar */
 function HOL0() {
   return [
   { n: 'Sommerferien', a: '2026-07-13', b: '2026-08-14' }, { n: 'Herbstferien', a: '2026-10-05', b: '2026-10-16' },
@@ -1339,19 +1339,7 @@ function HOL0() {
 const holOn = k => S.plan.hol.find(h => h.a <= k && k <= h.b) || null;
 const holWeek = m => [1, 2, 3, 4, 5].map(i => holOn(dkey(addD(m, i - 1))));
 const freeWeek = m => holWeek(m).every(Boolean);
-/* Schuljahr beginnt am Montag nach den letzten Sommerferien */
-function syStart(m) {
-  const k = dkey(m), s = S.plan.hol.filter(h => /sommer/i.test(h.n) && h.b < k).sort((a, b) => a.b < b.b ? -1 : 1).pop();
-  return s ? monOf(addD(k2d(s.b), 3)) : null;
-}
-function swOf(m) {
-  if (freeWeek(m)) return 0;
-  const s = syStart(m); if (!s || s > m) return 0;
-  let n = 0; for (let x = s; x <= m; x = addD(x, 7)) if (!freeWeek(x)) n++;
-  return n;
-}
-/* "SW 18 · KW 2" bzw. nur "KW 2", wenn die Schulwoche unbekannt ist */
-const wkName = m => { const n = swOf(m); return n ? `SW ${n}` : `KW ${kwOf(m)}`; };
+const wkName = m => `KW ${kwOf(m)}`;
 const cellsOf = p => [...Object.values(p.week), ...Object.values(p.weeks || {}).flatMap(w => Object.values(w.d || {})), ...Object.values(p.days).map(d => (d && d.sub) || {})]
   .flatMap(r => Object.values(r || {})).filter(c => c && typeof c === 'object');
 function planFix(p) {
@@ -1666,7 +1654,7 @@ function plTabs() {
   const ks = Object.keys(S.plan.weeks).sort(), now = dkey(monOf(today0()));
   const el = $('#plWeeks');
   el.innerHTML = `<button type="button" class="pwt${plWk ? '' : ' on'}" data-w="" role="tab" aria-selected="${!plWk}">${ic('grid')}<span><b>Grundplan</b><small>jede Woche</small></span></button>`
-    + ks.map(k => `<button type="button" class="pwt${plWk === k ? ' on' : ''}${k === now ? ' now' : ''}" data-w="${k}" role="tab" aria-selected="${plWk === k}" title="${esc(S.plan.weeks[k].n || '')}"><span><b>${wkName(k2d(k))}</b><small>${swOf(k2d(k)) ? `KW ${kwOf(k2d(k))} · ` : ''}${esc(wkRange(k2d(k)))}</small></span></button>`).join('')
+    + ks.map(k => `<button type="button" class="pwt${plWk === k ? ' on' : ''}${k === now ? ' now' : ''}" data-w="${k}" role="tab" aria-selected="${plWk === k}" title="${esc(S.plan.weeks[k].n || '')}"><span><b>${wkName(k2d(k))}</b><small>${esc(wkRange(k2d(k)))}</small></span></button>`).join('')
     + `<button type="button" class="pwt add" id="plAddW">${ic('plus')}Woche hinzufügen</button>`;
   /* Gewählten Reiter sichtbar machen, ohne die ganze Seite zu verschieben */
   const on = $('.pwt.on', el);
@@ -1678,9 +1666,9 @@ function plHead() {
     h.innerHTML = `<div class="plwt"><b>Grundplan</b><span>Gilt für jede Woche, die du nicht extra planst.</span></div>`;
     return;
   }
-  const m = k2d(plWk), w = S.plan.weeks[plWk], now = plWk === dkey(monOf(today0())), sw = swOf(m);
+  const m = k2d(plWk), w = S.plan.weeks[plWk], now = plWk === dkey(monOf(today0()));
   const hs = [...new Set(holWeek(m).filter(Boolean).map(x => x.n))];
-  h.innerHTML = `<div class="plwt"><b>${sw ? `Schulwoche ${sw}` : `KW ${kwOf(m)}`}</b><span>${sw ? `KW ${kwOf(m)} · ` : ''}${esc(wkRange(m, true))}</span>${now ? '<em>diese Woche</em>' : ''}${hs.map(n => `<em class="hol">${esc(n)}</em>`).join('')}</div>
+  h.innerHTML = `<div class="plwt"><b>KW ${kwOf(m)}</b><span>${esc(wkRange(m, true))}</span>${now ? '<em>diese Woche</em>' : ''}${hs.map(n => `<em class="hol">${esc(n)}</em>`).join('')}</div>
     <input class="in plwn" type="text" data-k="wn" value="${esc(w.n || '')}" maxlength="80" placeholder="Notiz zur Woche, z. B. Projektwoche" aria-label="Notiz zur Woche" autocomplete="off">
     <button class="btn g warn" type="button" data-a="wdel">${ic('trash')}Woche entfernen</button>`;
 }
@@ -1950,13 +1938,13 @@ $('#plWh').addEventListener('click', e => {
   plSnap(); delete S.plan.weeks[k]; plWk = null; plSel = null; save(); rerender(['plan']); plRefresh();
   toast(`${wkName(k2d(k))} entfernt.`, 'Rückgängig', () => { plUndoDo(); if (S.plan.weeks[k]) { plWk = k; plRefresh(); } rerender(['plan']); });
 });
-/* Wochen hinzufügen: Schulwochen ankreuzen, dann mit Grundplan, Kopie oder leer beginnen */
+/* Wochen hinzufügen: Wochen ankreuzen, dann mit Grundplan, Kopie oder leer beginnen */
 const dW = $('#dlgW');
 let addW = null;
 function openAddWeek() {
   addW = { sel: new Set(), from: 'tpl', n: 0 };
   const now = monOf(today0()), ks = Object.keys(S.plan.weeks).sort();
-  /* Vorschlag: die erste noch nicht geplante Schulwoche ab heute */
+  /* Vorschlag: die erste noch nicht geplante Schulwoche ab heute (keine Ferienwoche) */
   for (let m = now, i = 0; i < 60; i++, m = addD(m, 7)) if (!freeWeek(m) && !S.plan.weeks[dkey(m)]) { addW.sel.add(dkey(m)); break; }
   addW.n = Math.max(20, ks.length ? Math.round((k2d(ks[ks.length - 1]) - now) / 6048e5) + 6 : 0);
   fillAddWeek(); dW.showModal();
@@ -1982,8 +1970,8 @@ function fillAddWeek() {
       return `<div class="wlh">${esc(n)} <small>${esc(DMF.format(k2d(hw[0].a)))} – ${esc(DMF.format(k2d(hw[0].b)))}</small></div>`;
     }
     last = null;
-    const has = !!S.plan.weeks[k], sw = swOf(m), free = [...new Set(hw.filter(Boolean).map(x => x.n))];
-    return `<label class="cb xwr${has ? ' dis' : ''}"><input type="checkbox" value="${k}"${has || addW.sel.has(k) ? ' checked' : ''}${has ? ' disabled' : ''}><span><b>${sw ? `Schulwoche ${sw}` : `KW ${kwOf(m)}`}</b> <span>${sw ? `KW ${kwOf(m)} · ` : ''}${esc(wkRange(m, true))}${k === now ? ' · diese Woche' : ''}${free.length ? ' · ' + esc(free.join(', ')) + ' frei' : ''}</span></span>${has ? `<button type="button" class="lnk" data-go="${k}">geplant, öffnen</button>` : ''}</label>`;
+    const has = !!S.plan.weeks[k], free = [...new Set(hw.filter(Boolean).map(x => x.n))];
+    return `<label class="cb xwr${has ? ' dis' : ''}"><input type="checkbox" value="${k}"${has || addW.sel.has(k) ? ' checked' : ''}${has ? ' disabled' : ''}><span><b>KW ${kwOf(m)}</b> <span>${esc(wkRange(m, true))}${k === now ? ' · diese Woche' : ''}${free.length ? ' · ' + esc(free.join(', ')) + ' frei' : ''}</span></span>${has ? `<button type="button" class="lnk" data-go="${k}">geplant, öffnen</button>` : ''}</label>`;
   }).join('');
   $('#wFrom').innerHTML = `<button type="button" data-f="tpl">Grundplan</button>${src ? `<button type="button" data-f="${src}">Kopie von ${esc(wkName(k2d(src)))}</button>` : ''}<button type="button" data-f="none">Leer</button>`;
   $$('#wFrom button').forEach(b => b.classList.toggle('on', b.dataset.f === addW.from));
@@ -2043,7 +2031,7 @@ function fillX() {
   const ks = Object.keys(S.plan.weeks).sort(), now = dkey(monOf(today0())), o = pdfOpt();
   let on = ks.filter(k => k >= now); if (!on.length) on = ks;
   const row = (k, lbl, sub) => `<label class="cb xwr"><input type="checkbox" value="${k}"${(k ? on.includes(k) : !ks.length) ? ' checked' : ''}><span><b>${esc(lbl)}</b>${sub ? ` <span>${esc(sub)}</span>` : ''}</span></label>`;
-  $('#xWeeks').innerHTML = row('', 'Grundplan', 'jede Woche') + ks.map(k => row(k, wkName(k2d(k)), (swOf(k2d(k)) ? `KW ${kwOf(k2d(k))} · ` : '') + wkRange(k2d(k), true) + (S.plan.weeks[k].n ? ' · ' + S.plan.weeks[k].n : ''))).join('');
+  $('#xWeeks').innerHTML = row('', 'Grundplan', 'jede Woche') + ks.map(k => row(k, wkName(k2d(k)), wkRange(k2d(k), true) + (S.plan.weeks[k].n ? ' · ' + S.plan.weeks[k].n : ''))).join('');
   $('#xTopic').checked = o.x; $('#xNote').checked = o.n;
 }
 $('#plPdf').onclick = () => { fillX(); dX.showModal(); };
@@ -2138,11 +2126,11 @@ function pdfMake(keys, opt) {
     const m = k ? k2d(k) : null, W = k ? S.plan.weeks[k].d : S.plan.week;
     /* Kopf */
     font('bold', 17); ink();
-    const h1 = k ? (swOf(m) ? `Schulwoche ${swOf(m)}` : `KW ${kwOf(m)}`) : 'Grundplan';
+    const h1 = k ? `KW ${kwOf(m)}` : 'Grundplan';
     doc.text(h1, M, M + 6);
     const hx = M + doc.getTextWidth(h1) + 3.5;
     font('normal', 11.5); doc.setTextColor(52, 64, 84);
-    doc.text(T(k ? (swOf(m) ? `KW ${kwOf(m)} · ` : '') + wkRange(m, true) : 'gilt für jede Woche, die nicht extra geplant ist'), hx, M + 6);
+    doc.text(T(k ? wkRange(m, true) : 'gilt für jede Woche, die nicht extra geplant ist'), hx, M + 6);
     font('bold', 11.5); ink(); doc.text(fit(title, 90), PW - M, M + 6, { align: 'right' });
     const wn = k && S.plan.weeks[k].n ? T(S.plan.weeks[k].n) : '';
     if (wn) { font('normal', 10); ink(); doc.text(fit(wn, PW - 2 * M), M, M + 12); }
