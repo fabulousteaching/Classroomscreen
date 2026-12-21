@@ -1695,9 +1695,44 @@ function plDraw() {
       return `<div class="pc2${on ? ' psel' : ''}${has ? '' : ' free'}${HW[x - 1] ? ' hol' : ''}" data-wd="${x}" data-p="${esc(p.id)}" title="${WD[x]}, ${esc(p.from)}">${has ? plCard(c, plTxt(x, p.id)) : ''}</div>`;
     }).join('')).join('');
 }
+/* Übersicht: wer unterrichtet wie viel, welche Fächer wie oft */
+function plStats(W) {
+  const tea = {}, sub = {}, main = (S.plan.teachers.find(t => t.main) || {}).id;
+  let n = 0;
+  Object.values(W || {}).forEach(r => Object.values(r || {}).forEach(c => {
+    if (!c || !c.s || !c.s.length) return;
+    n++;
+    const ts = c.t && c.t.length ? c.t : [main];
+    ts.forEach(id => { tea[id] = (tea[id] || 0) + 1; });
+    c.s.forEach(x => { sub[x] = (sub[x] || 0) + (c.s.length > 1 ? .5 : 1); });
+  }));
+  return { tea, sub, n };
+}
+function plOverview() {
+  const el = $('#plOvB'); if (!$('#plOv').open) return;
+  const ks = Object.keys(S.plan.weeks).sort();
+  const cols = ks.length ? ks.map(k => ({ k, h: wkName(k2d(k)), sub: wkRange(k2d(k)), st: plStats(S.plan.weeks[k].d) })) : [{ k: '', h: 'Grundplan', sub: 'jede Woche', st: plStats(S.plan.week) }];
+  const fmt = v => half(Math.round(v * 2) / 2);
+  const th = c => `<th${c.k === plWk || (!c.k && !plWk) ? ' class="on"' : ''}><b>${esc(c.h)}</b><small>${esc(c.sub)}</small></th>`;
+  const tsum = id => cols.reduce((a, c) => a + (c.st.tea[id] || 0), 0);
+  const tRows = S.plan.teachers.filter(t => tsum(t.id)).map(t => `<tr><td><span class="dot" style="--c:${okColor(t.c)}"></span>${esc(t.n)}</td>${cols.map(c => `<td${c.k === plWk ? ' class="on"' : ''}>${c.st.tea[t.id] || '–'}</td>`).join('')}${ks.length > 1 ? `<td class="sum">${tsum(t.id)}</td>` : ''}</tr>`).join('');
+  const all = cols.reduce((a, c) => a + c.st.n, 0);
+  const tot = `<tr class="tot"><td>Lektionen der Klasse</td>${cols.map(c => `<td${c.k === plWk ? ' class="on"' : ''}>${c.st.n}</td>`).join('')}${ks.length > 1 ? `<td class="sum">${all}</td>` : ''}</tr>`;
+  const ssum = {}; cols.forEach(c => Object.entries(c.st.sub).forEach(([x, v]) => { ssum[x] = (ssum[x] || 0) + v; }));
+  const names = [...S.plan.subjects.map(x => x.n).filter(x => ssum[x]), ...Object.keys(ssum).filter(x => !S.plan.subjects.some(y => y.n === x))];
+  const max = Math.max(1, ...names.map(x => ssum[x]));
+  const sRows = names.map(x => { const k = okColor(subj(x).c); return `<tr><td><span class="pch sm" style="--sc:${k};--fc:${onColor(k)}">${esc(x)}</span></td><td class="sum">${fmt(ssum[x])}</td><td>${cols.length > 1 ? fmt(ssum[x] / cols.length).replace(/^$/, '0') : ''}</td><td class="barc"><i style="width:${ssum[x] / max * 100}%;background:${k}"></i></td></tr>`; }).join('');
+  const range = ks.length ? `${wkName(k2d(ks[0]))} bis ${wkName(k2d(ks[ks.length - 1]))}, ${ks.length} ${ks.length === 1 ? 'Woche' : 'Wochen'}` : 'Grundplan, noch keine Woche geplant';
+  el.innerHTML = `<div class="ovs"><h4>Lektionen pro Lehrperson</h4><p class="hint small">Lektionen ohne Lehrperson zählen für die Klassenlehrperson. Team-Teaching zählt für alle Beteiligten.</p>
+    <div class="ovt"><table><thead><tr><th></th>${cols.map(th).join('')}${ks.length > 1 ? '<th class="sum"><b>Total</b><small>alle Wochen</small></th>' : ''}</tr></thead><tbody>${tRows}${tot}</tbody></table></div></div>
+    <div class="ovs"><h4>Fächer im Zeitraum</h4><p class="hint small">${esc(range)}. Halbklassen zählen je ½.</p>
+    <table class="ovf"><thead><tr><th></th><th class="sum">Lektionen</th><th>${cols.length > 1 ? 'pro Woche' : ''}</th><th></th></tr></thead><tbody>${sRows || '<tr><td colspan="4">Noch keine Lektionen.</td></tr>'}</tbody></table></div>`;
+}
+$('#plOv').addEventListener('toggle', plOverview);
 function plPalette() {
   const cnt = {};
   Object.values(plW()).forEach(w => Object.values(w || {}).forEach(c => (c && c.s || []).forEach(n => { cnt[n] = (cnt[n] || 0) + (c.s.length > 1 ? .5 : 1); })));
+  plOverview();
   $('#plSubj').innerHTML = S.plan.subjects.map(x => { const c = okColor(x.c); return `<span class="pch" data-drag="subj" data-n="${esc(x.n)}" style="--sc:${c};--fc:${onColor(c)}">${esc(x.n)}<b>${half(cnt[x.n] || 0)}</b></span>`; }).join('');
   $('#plTeach').innerHTML = S.plan.teachers.map(t => `<span class="ptc" data-drag="teach" data-id="${esc(t.id)}" style="--tc2:${okColor(t.c)}"><i></i>${esc(t.n)}${t.main ? ' <small>Klasse</small>' : ''}</span>`).join('');
 }

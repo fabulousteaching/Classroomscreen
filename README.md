@@ -60,6 +60,7 @@ Oben im Planer stehen Reiter: **Grundplan** und die einzelnen geplanten Wochen (
 - **Thema der Lektion**: In einer geplanten Woche direkt in der Lektion auf „+ Thema“ tippen und schreiben. Das Thema steht im Wochenüberblick und erscheint an diesem Tag auf der Tafel unter „Was machen wir?“.
 - In einer geplanten Woche verschiebst du Lektionen genau wie im Grundplan. Der Grundplan bleibt dabei unverändert.
 - Zu jeder Lektion kannst du **„Was machen wir?“** eintragen. Der Text erscheint an diesem Tag auf der Tafel in der Spalte „Was machen wir?“ und wandert beim Verschieben mit der Lektion mit.
+- **Übersicht** unter dem Wochenplan ausklappen: wie viele Lektionen jede Lehrperson in jeder geplanten Woche unterrichtet (mit Total) und wie viele Lektionen jedes Fach über alle geplanten Wochen hat (mit Schnitt pro Woche).
 - Jede Woche hat eine **Notiz zur Woche** (z. B. Projektwoche) und lässt sich mit **Woche entfernen** löschen (rückgängig machbar).
 - Die Tafel zeigt in einer geplanten Woche genau diesen Plan, auch in der Wochenansicht (dann mit Datum). Änderst du auf der Tafel ein Fach „nur für heute“, landet das in der geplanten Woche.
 
