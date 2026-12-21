@@ -1304,26 +1304,45 @@ function PLAN0() {
       4: { p2: C('Sport', 'H2'), p3: C('Musik'), p4: C('NMG'), p5: C('NMG'), p6: C('Atelier'), p7: C('Atelier') },
       5: { p2: C(['Mathe', 'TTG']), p3: C(['Englisch', 'TTG']), p4: C(['TTG', 'Mathe']), p5: C(['TTG', 'Englisch']), p6: C('Französisch', 0, 1), p7: C('Deutsch', 0, 1) }
     },
-    days: {}
+    days: {}, weeks: {}
   };
 }
 const dkey = dt => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+/* Geplante Wochen: Schlüssel ist das Datum des Montags */
+const k2d = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+const addD = (dt, n) => { const x = new Date(dt); x.setDate(x.getDate() + n); return x; };
+const monOf = dt => { const x = new Date(dt); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+const kwOf = dt => { const x = new Date(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate())); x.setUTCDate(x.getUTCDate() + 4 - (x.getUTCDay() || 7)); return Math.ceil(((x - Date.UTC(x.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); };
+const MSF = new Intl.DateTimeFormat('de-DE', { month: 'short' }), MLF = new Intl.DateTimeFormat('de-DE', { month: 'long' });
+/* "4.–8. Jan." oder lang "4.–8. Januar 2027" */
+function wkRange(m, long) {
+  const f = addD(m, 4), F = long ? MLF : MSF, y = long ? ' ' + f.getFullYear() : '';
+  if (m.getMonth() === f.getMonth()) return `${m.getDate()}.–${f.getDate()}. ${F.format(f)}${y}`;
+  return `${m.getDate()}. ${F.format(m)}${long && m.getFullYear() !== f.getFullYear() ? ' ' + m.getFullYear() : ''} – ${f.getDate()}. ${F.format(f)}${y}`;
+}
+const cellsOf = p => [...Object.values(p.week), ...Object.values(p.weeks || {}).flatMap(w => Object.values(w.d || {})), ...Object.values(p.days).map(d => (d && d.sub) || {})]
+  .flatMap(r => Object.values(r || {})).filter(c => c && typeof c === 'object');
 function planFix(p) {
-  if (!p || !Array.isArray(p.periods) || !Array.isArray(p.subjects)) return PLAN0();
+  if (!p || !Array.isArray(p.periods) || !Array.isArray(p.subjects)) p = PLAN0();
   p.week = p.week || {}; p.days = p.days || {};
+  if (!p.weeks || typeof p.weeks !== 'object' || Array.isArray(p.weeks)) p.weeks = {};
+  Object.keys(p.weeks).forEach(k => { const w = p.weeks[k]; if (!/^\d{4}-\d\d-\d\d$/.test(k) || !w || typeof w !== 'object') delete p.weeks[k]; else if (!w.d || typeof w.d !== 'object') w.d = {}; });
   if (!Array.isArray(p.teachers) || !p.teachers.length) p.teachers = [{ id: 'kl', n: 'Klassenlehrperson', k: 'KL', c: '#2952ff', main: true }];
   if (!p.teachers.some(t => t.main)) p.teachers[0].main = true;
   if (!Array.isArray(p.halls)) p.halls = ['H1', 'H2', 'Aussen'];
   if (!Array.isArray(p.tags)) p.tags = ['Logo', 'DaZ', 'IF'];
-  const cells = [...Object.values(p.week).flatMap(w => Object.values(w || {})), ...Object.values(p.days).flatMap(d => Object.values((d && d.sub) || {}))].filter(Boolean);
+  const cells = cellsOf(p);
   if (cells.some(c => c.m)) {
     let o = p.teachers.find(t => t.id === 'lp2');
     if (!o) p.teachers.push(o = { id: 'lp2', n: 'Andere Lehrperson', k: 'LP2', c: '#9b5de5' });
     cells.forEach(c => { if (c.m) { c.t = [o.id]; delete c.m; } });
   }
   cells.forEach(c => { if (c.z && /^H\d$/i.test(c.z) && !c.h) { c.h = c.z.toUpperCase(); delete c.z; } });
-  const old = new Date(); old.setDate(old.getDate() - 60); const ok = dkey(old);
-  Object.keys(p.days).forEach(k => { if (k < ok) delete p.days[k]; });
+  /* Geplante Wochen bleiben gut ein Jahr, einzelne Tage 60 Tage (ausser sie gehören zu einer geplanten Woche) */
+  const oldW = dkey(addD(new Date(), -370));
+  Object.keys(p.weeks).forEach(k => { if (k < oldW) delete p.weeks[k]; });
+  const ok = dkey(addD(new Date(), -60));
+  Object.keys(p.days).forEach(k => { if (k < ok && !p.weeks[dkey(monOf(k2d(k)))]) delete p.days[k]; });
   return p;
 }
 if (!S.plan) S.plan = PLAN0(); else S.plan = planFix(S.plan);
@@ -1336,7 +1355,10 @@ const subj = n => S.plan.subjects.find(x => x.n === n) || { n, k: n, c: '#667085
 const onColor = c => lum(hex2rgb(c)) > .42 ? '#101828' : '#fff';
 const schoolDay = (dt, dir) => { const x = new Date(dt); do { x.setDate(x.getDate() + dir); } while (x.getDay() === 0 || x.getDay() === 6); return x; };
 const today0 = () => { const t = new Date(); t.setHours(12, 0, 0, 0); return (t.getDay() === 0 || t.getDay() === 6) ? schoolDay(t, 1) : t; };
+const planWk = dt => S.plan.weeks[dkey(monOf(dt))] || null;
 function cellFor(dt, pid) {
+  const wk = planWk(dt);
+  if (wk) return (wk.d[dt.getDay()] || {})[pid] || null;
   const dd = S.plan.days[dkey(dt)];
   if (dd && dd.sub && pid in dd.sub) return dd.sub[pid];
   return (S.plan.week[dt.getDay()] || {})[pid] || null;
@@ -1405,11 +1427,18 @@ function planDay(o) {
 function planWeek(o) {
   const P = [...S.plan.periods].sort((a, b) => mins(a.from) - mins(b.from)), td = new Date().getDay();
   const days = [1, 2, 3, 4, 5], SH = ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr'];
+  /* Ist die aktuelle Woche im Planer geplant, zeigt die Wochenansicht genau diese Woche */
+  const mon = monOf(today0()), wk = S.plan.weeks[dkey(mon)], dtOf = x => addD(mon, x - 1);
+  const cell = (x, pid) => wk ? cellFor(dtOf(x), pid) : (S.plan.week[x] || {})[pid];
   o.body.innerHTML = `<div class="spw" style="grid-template-rows:auto ${P.map(p => p.brk ? 'auto' : 'minmax(2.1em,1fr)').join(' ')}">
-    <span></span>${days.map(x => `<span class="wh2${x === td ? ' td' : ''}">${SH[x]}</span>`).join('')}
+    <span></span>${days.map(x => `<span class="wh2${x === td ? ' td' : ''}">${SH[x]}${wk ? ` <small>${dtOf(x).getDate()}.</small>` : ''}</span>`).join('')}
     ${P.map(p => p.brk ? `<span class="wb2">${esc(p.brk)}</span>`
-      : `<span class="wt2"><b>${esc(p.from)}</b><small>${esc(p.to)}</small></span>${days.map(x => `<button class="wc" type="button" data-wd="${x}" data-p="${esc(p.id)}" title="${WD[x]}, ${esc(p.from)}">${chipHtml((S.plan.week[x] || {})[p.id])}</button>`).join('')}`).join('')}</div>`;
-  o.body.addEventListener('click', e => { const b = e.target.closest('button.wc'); if (b) openPick(b, { wd: +b.dataset.wd, pid: b.dataset.p, date: null }); });
+      : `<span class="wt2"><b>${esc(p.from)}</b><small>${esc(p.to)}</small></span>${days.map(x => `<button class="wc" type="button" data-wd="${x}" data-p="${esc(p.id)}" title="${WD[x]}, ${esc(p.from)}">${chipHtml(cell(x, p.id))}</button>`).join('')}`).join('')}</div>`;
+  o.body.addEventListener('click', e => {
+    const b = e.target.closest('button.wc'); if (!b) return;
+    const wd = +b.dataset.wd, dt = dtOf(wd);
+    openPick(b, wk ? { wd, pid: b.dataset.p, date: dkey(dt), dt } : { wd, pid: b.dataset.p, date: null });
+  });
 }
 
 /* Fächer-Auswahl: erscheint direkt am angeklickten Feld */
@@ -1419,11 +1448,11 @@ function closePop() { popEl.hidden = true; popCtx = null; document.removeEventLi
 function popAway(e) { if (!popEl.contains(e.target) && !e.target.closest('.spb,.wc')) closePop(); }
 function openPick(anchor, ctx, keep) {
   const tpl = (S.plan.week[ctx.wd] || {})[ctx.pid] || null;
-  const dd = ctx.date && S.plan.days[ctx.date];
-  ctx.over = !!(dd && dd.sub && ctx.pid in dd.sub);
+  const dd = ctx.date && S.plan.days[ctx.date], wk = ctx.date && planWk(ctx.dt);
+  ctx.over = !wk && !!(dd && dd.sub && ctx.pid in dd.sub);
   const cur = ctx.date ? cellFor(ctx.dt, ctx.pid) : tpl;
   if (!keep) {
-    ctx.scope = ctx.date ? (tpl || ctx.over ? 'day' : 'week') : 'week';
+    ctx.scope = ctx.date ? (wk || tpl || ctx.over ? 'day' : 'week') : 'week';
     ctx.sel = cur && cur.s ? [...cur.s] : [];
     ctx.split = ctx.sel.length > 1;
   }
@@ -1431,6 +1460,7 @@ function openPick(anchor, ctx, keep) {
   const p = S.plan.periods.find(x => x.id === ctx.pid) || {};
   popEl.innerHTML = `<div class="poph"><b id="popT">${WD[ctx.wd]}, ${esc(p.from || '')}–${esc(p.to || '')}</b><button class="ib show" type="button" data-a="x" aria-label="Schließen">${ic('x')}</button></div>
     ${ctx.date ? `<div class="seg popsc"><button type="button" data-sc="day">Nur ${ctx.dt ? esc(DMF.format(ctx.dt)) : 'heute'}</button><button type="button" data-sc="week">Jeden ${WD[ctx.wd]}</button></div>` : ''}
+    ${wk ? '<p class="hint small popwk">Ändert den Grundplan und diese Woche. Andere geplante Wochen bleiben, wie sie sind.</p>' : ''}
     <div class="popg">${S.plan.subjects.map(x => { const c = okColor(x.c); return `<button type="button" data-s="${esc(x.n)}" style="--sc:${c};--fc:${onColor(c)}">${esc(x.n)}</button>`; }).join('')}</div>
     <form class="popo" data-f="new"><input class="in" type="text" placeholder="Anderes Fach eintippen …" aria-label="Anderes Fach" autocomplete="off"><button class="btn g sq" type="submit" aria-label="Fach hinzufügen">${ic('plus')}</button></form>
     <label class="cb"><input type="checkbox" data-c="split"${ctx.split ? ' checked' : ''}>Halbklassen: zwei Fächer gleichzeitig</label>
@@ -1439,6 +1469,7 @@ function openPick(anchor, ctx, keep) {
   const paint = () => {
     $$('.popg button', popEl).forEach(b => { const i = ctx.sel.indexOf(b.dataset.s); b.classList.toggle('on', i >= 0); b.dataset.n = ctx.split && i >= 0 ? (i ? 'B' : 'A') : ''; });
     $$('.popsc button', popEl).forEach(b => b.classList.toggle('on', b.dataset.sc === ctx.scope));
+    const hw = $('.popwk', popEl); if (hw) hw.hidden = ctx.scope !== 'week';
   };
   paint();
   popEl.hidden = false;
@@ -1481,11 +1512,14 @@ function openPick(anchor, ctx, keep) {
   };
 }
 function setCell(ctx, cell) {
-  const P = S.plan;
+  const P = S.plan, wk = ctx.date && planWk(ctx.dt);
+  const put = (row, c) => { if (c) row[ctx.pid] = c; else delete row[ctx.pid]; };
   if (ctx.scope === 'week') {
-    const w = P.week[ctx.wd] = P.week[ctx.wd] || {};
-    if (cell) w[ctx.pid] = cell; else delete w[ctx.pid];
+    put(P.week[ctx.wd] = P.week[ctx.wd] || {}, cell);
     const dd = ctx.date && P.days[ctx.date]; if (dd && dd.sub) delete dd.sub[ctx.pid];
+    if (wk) put(wk.d[ctx.wd] = wk.d[ctx.wd] || {}, cell && JSON.parse(JSON.stringify(cell)));
+  } else if (wk) {
+    put(wk.d[ctx.wd] = wk.d[ctx.wd] || {}, cell);
   } else {
     const dd = P.days[ctx.date] = P.days[ctx.date] || {}; dd.sub = dd.sub || {};
     dd.sub[ctx.pid] = cell;
@@ -1503,9 +1537,7 @@ function fillPlan() {
   $('#pSub').innerHTML = P.subjects.map((x, i) => `<div class="prow" data-i="${i}"><input class="clr" type="color" data-k="c" value="${okColor(x.c)}" aria-label="Farbe"><input class="in" type="text" data-k="n" value="${esc(x.n)}" aria-label="Fach"><input class="in kz" type="text" data-k="k" value="${esc(x.k || '')}" maxlength="5" aria-label="Kurzform"><button class="mb" type="button" data-a="del" aria-label="Entfernen">${ic('trash')}</button></div>`).join('');
 }
 function renameSubject(a, b) {
-  const fix = c => { if (c && c.s) c.s = c.s.map(x => x === a ? b : x); };
-  Object.values(S.plan.week).forEach(w => Object.values(w).forEach(fix));
-  Object.values(S.plan.days).forEach(dd => dd.sub && Object.values(dd.sub).forEach(fix));
+  cellsOf(S.plan).forEach(c => { if (c.s) c.s = c.s.map(x => x === a ? b : x); });
 }
 $('#pTitle').oninput = e => { S.plan.title = e.target.value; save(); };
 $('#pPer').addEventListener('change', e => {
@@ -1538,14 +1570,25 @@ dP.addEventListener('close', () => { S.plan.periods.sort((a, b) => mins(a.from) 
 
 /* ---------- Stundenplan planen: Vollbild für die Lehrperson ---------- */
 const plEl = $('#pl'), plGrid = $('#plGrid'), plInspEl = $('#plInsp');
-let plSel = null, plUndo = [], plDrag = null, plSnapText = false;
+let plSel = null, plUndo = [], plDrag = null, plSnapText = false, plWk;
 const teacher = id => S.plan.teachers.find(t => t.id === id);
 const isSport = c => !!(c && c.s && c.s.some(n => /sport|turn|schwimm/i.test(n)));
 const plIsOpen = () => plEl.classList.contains('open');
 const half = n => n % 1 ? (Math.floor(n) || '') + '½' : String(n);
+/* plWk: null = Grundplan, sonst der Montag der geplanten Woche ("2027-01-04") */
+const plW = () => plWk ? S.plan.weeks[plWk].d : S.plan.week;
+const plDate = wd => plWk ? dkey(addD(k2d(plWk), wd - 1)) : null;
+/* "Was machen wir?" gehört zum Datum und erscheint so auch auf der Tafel */
+const plTxt = (wd, pid) => { const k = plDate(wd); return k ? ((S.plan.days[k] || {}).txt || {})[pid] || '' : ''; };
+function plTxtSet(wd, pid, v) {
+  const k = plDate(wd); if (!k) return;
+  const D = S.plan.days[k] = S.plan.days[k] || {}; D.txt = D.txt || {};
+  if (v && v.trim()) D.txt[pid] = v; else delete D.txt[pid];
+}
 function plSnap() {
-  plUndo.push(JSON.stringify({ week: S.plan.week, teachers: S.plan.teachers, halls: S.plan.halls, tags: S.plan.tags }));
-  if (plUndo.length > 60) plUndo.shift();
+  const P = S.plan;
+  plUndo.push(JSON.stringify({ week: P.week, weeks: P.weeks, days: P.days, teachers: P.teachers, halls: P.halls, tags: P.tags }));
+  if (plUndo.length > 40) plUndo.shift();
   $('#plUndo').disabled = false;
 }
 function plUndoDo() {
@@ -1553,31 +1596,62 @@ function plUndoDo() {
   Object.assign(S.plan, JSON.parse(s)); save(); plRefresh();
   $('#plUndo').disabled = !plUndo.length;
 }
-function openPlanner() { closePop(); plSel = null; plUndo = []; plEl.classList.add('open'); plEl.inert = false; $('#plUndo').disabled = true; plRefresh(); }
+function openPlanner() {
+  closePop(); plSel = null; plUndo = [];
+  if (plWk === undefined) { const k = dkey(monOf(today0())); plWk = S.plan.weeks[k] ? k : null; }
+  plEl.classList.add('open'); plEl.inert = false; $('#plUndo').disabled = true; plRefresh();
+}
 function closePlanner() { plEl.classList.remove('open'); plEl.inert = true; rerender(['plan']); }
-function plRefresh() { if (!plIsOpen()) return; $('#plSub').textContent = S.plan.title || 'Wochenplan'; plDraw(); plPalette(); plInsp(); }
-function plCard(c) {
+function plRefresh() {
+  if (!plIsOpen()) return;
+  if (plWk && !S.plan.weeks[plWk]) { plWk = null; plSel = null; }
+  $('#plSub').textContent = S.plan.title || 'Wochenplan';
+  plTabs(); plHead(); plDraw(); plPalette(); plInsp();
+}
+function plTabs() {
+  const ks = Object.keys(S.plan.weeks).sort(), now = dkey(monOf(today0()));
+  const el = $('#plWeeks');
+  el.innerHTML = `<button type="button" class="pwt${plWk ? '' : ' on'}" data-w="" role="tab" aria-selected="${!plWk}">${ic('grid')}<span><b>Grundplan</b><small>jede Woche</small></span></button>`
+    + ks.map(k => `<button type="button" class="pwt${plWk === k ? ' on' : ''}${k === now ? ' now' : ''}" data-w="${k}" role="tab" aria-selected="${plWk === k}" title="${esc(S.plan.weeks[k].n || '')}"><span><b>KW ${kwOf(k2d(k))}</b><small>${esc(wkRange(k2d(k)))}</small></span></button>`).join('')
+    + `<button type="button" class="pwt add" id="plAddW">${ic('plus')}Woche hinzufügen</button>`;
+  /* Gewählten Reiter sichtbar machen, ohne die ganze Seite zu verschieben */
+  const on = $('.pwt.on', el);
+  if (on) { const a = on.getBoundingClientRect(), r = el.getBoundingClientRect(); if (a.left < r.left) el.scrollLeft += a.left - r.left - 8; else if (a.right > r.right) el.scrollLeft += a.right - r.right + 8; }
+}
+function plHead() {
+  const h = $('#plWh');
+  if (!plWk) {
+    h.innerHTML = `<div class="plwt"><b>Grundplan</b><span>Gilt für jede Woche, die du nicht extra planst.</span></div>`;
+    return;
+  }
+  const m = k2d(plWk), w = S.plan.weeks[plWk], now = plWk === dkey(monOf(today0()));
+  h.innerHTML = `<div class="plwt"><b>KW ${kwOf(m)}</b><span>${esc(wkRange(m, true))}</span>${now ? '<em>diese Woche</em>' : ''}</div>
+    <input class="in plwn" type="text" data-k="wn" value="${esc(w.n || '')}" maxlength="80" placeholder="Notiz zur Woche, z. B. Projektwoche" aria-label="Notiz zur Woche" autocomplete="off">
+    <button class="btn g warn" type="button" data-a="wdel">${ic('trash')}Woche entfernen</button>`;
+}
+function plCard(c, txt) {
   const sj = c.s.map(subj), two = sj.length > 1;
   const tea = (c.t || []).map(teacher).filter(Boolean), other = tea.filter(t => !t.main);
   const tc = tea.length > 1 ? tea.slice(0, 2).map(t => okColor(t.c)) : other.length ? [okColor(other[0].c)] : [];
   const strip = two ? `linear-gradient(${okColor(sj[0].c)} 50%,${okColor(sj[1].c)} 50%)` : okColor(sj[0].c);
   const badge = t => { const k = okColor(t.c); return `<span class="bd tp" style="--bc:${k};color:${onColor(k)}">${esc(t.k || t.n)}</span>`; };
   const b = [...(tea.length > 1 ? tea : other).map(badge), tea.length > 1 ? '<span class="bd ttb">TT</span>' : '', c.h ? `<span class="bd h">${esc(c.h)}</span>` : '', c.z ? `<span class="bd">${esc(c.z)}</span>` : '', ...(c.g || []).map(g => `<span class="bd g">${esc(g)}</span>`)].join('');
-  return `<div class="lc${tea.length > 1 ? ' tt' : tc.length ? ' tint' : ''}" style="--sb:${strip};${tc[0] ? `--tt:${tc[0]};` : ''}${tc[1] ? `--tt2:${tc[1]};` : ''}" data-drag="lesson"><span class="lcn">${sj.map(x => esc(two ? x.k || x.n : x.n)).join(' | ')}</span>${b ? `<span class="lcm">${b}</span>` : ''}${c.n ? `<span class="lcx">${ic('pen')}${esc(c.n)}</span>` : ''}</div>`;
+  return `<div class="lc${tea.length > 1 ? ' tt' : tc.length ? ' tint' : ''}" style="--sb:${strip};${tc[0] ? `--tt:${tc[0]};` : ''}${tc[1] ? `--tt2:${tc[1]};` : ''}" data-drag="lesson"><span class="lcn">${sj.map(x => esc(two ? x.k || x.n : x.n)).join(' | ')}</span>${b ? `<span class="lcm">${b}</span>` : ''}${txt ? `<span class="lct">${esc(txt)}</span>` : ''}${c.n ? `<span class="lcx">${ic('pen')}${esc(c.n)}</span>` : ''}</div>`;
 }
 function plDraw() {
-  const P = [...S.plan.periods].sort((a, b) => mins(a.from) - mins(b.from)), td = new Date().getDay(), D = [1, 2, 3, 4, 5];
-  plGrid.style.gridTemplateRows = 'auto ' + P.map(p => p.brk ? 'auto' : 'minmax(70px,1fr)').join(' ');
-  plGrid.innerHTML = '<span></span>' + D.map(x => `<span class="plh2${x === td ? ' td' : ''}">${WD[x]}</span>`).join('') + P.map(p => p.brk
+  const P = [...S.plan.periods].sort((a, b) => mins(a.from) - mins(b.from)), D = [1, 2, 3, 4, 5], W = plW();
+  const td = plWk ? D.find(x => plDate(x) === dkey(new Date())) : new Date().getDay();
+  plGrid.style.gridTemplateRows = 'auto ' + P.map(p => p.brk ? 'auto' : 'minmax(min-content,1fr)').join(' ');
+  plGrid.innerHTML = '<span></span>' + D.map(x => `<span class="plh2${x === td ? ' td' : ''}">${WD[x]}${plWk ? ` <small>${addD(k2d(plWk), x - 1).getDate()}.${addD(k2d(plWk), x - 1).getMonth() + 1}.</small>` : ''}</span>`).join('') + P.map(p => p.brk
     ? `<span class="plbk">${esc(p.brk)} <small>${esc(p.from)}–${esc(p.to)}</small></span>`
     : `<span class="plti"><b>${esc(p.from)}</b><small>${esc(p.to)}</small></span>` + D.map(x => {
-      const c = (S.plan.week[x] || {})[p.id], on = plSel && plSel.wd === x && plSel.pid === p.id, has = c && c.s && c.s.length;
-      return `<div class="pc2${on ? ' sel' : ''}${has ? '' : ' free'}" data-wd="${x}" data-p="${esc(p.id)}" title="${WD[x]}, ${esc(p.from)}">${has ? plCard(c) : ''}</div>`;
+      const c = (W[x] || {})[p.id], on = plSel && plSel.wd === x && plSel.pid === p.id, has = c && c.s && c.s.length;
+      return `<div class="pc2${on ? ' psel' : ''}${has ? '' : ' free'}" data-wd="${x}" data-p="${esc(p.id)}" title="${WD[x]}, ${esc(p.from)}">${has ? plCard(c, plTxt(x, p.id)) : ''}</div>`;
     }).join('')).join('');
 }
 function plPalette() {
   const cnt = {};
-  Object.values(S.plan.week).forEach(w => Object.values(w || {}).forEach(c => (c && c.s || []).forEach(n => { cnt[n] = (cnt[n] || 0) + (c.s.length > 1 ? .5 : 1); })));
+  Object.values(plW()).forEach(w => Object.values(w || {}).forEach(c => (c && c.s || []).forEach(n => { cnt[n] = (cnt[n] || 0) + (c.s.length > 1 ? .5 : 1); })));
   $('#plSubj').innerHTML = S.plan.subjects.map(x => { const c = okColor(x.c); return `<span class="pch" data-drag="subj" data-n="${esc(x.n)}" style="--sc:${c};--fc:${onColor(c)}">${esc(x.n)}<b>${half(cnt[x.n] || 0)}</b></span>`; }).join('');
   $('#plTeach').innerHTML = S.plan.teachers.map(t => `<span class="ptc" data-drag="teach" data-id="${esc(t.id)}" style="--tc2:${okColor(t.c)}"><i></i>${esc(t.n)}${t.main ? ' <small>Klasse</small>' : ''}</span>`).join('');
 }
@@ -1586,7 +1660,7 @@ function plInsp() {
     plInspEl.innerHTML = '<h3>Lektion</h3><p class="hint small">Eine Lektion antippen, um Lehrperson, Halle, Hinweise und eine Notiz einzutragen. Ziehen verschiebt. Auf eine belegte Lektion ziehen tauscht die beiden. Mit gedrückter Alt-Taste wird kopiert.</p>';
     return;
   }
-  const { wd, pid } = plSel, p = S.plan.periods.find(x => x.id === pid) || {}, c = (S.plan.week[wd] || {})[pid];
+  const { wd, pid } = plSel, p = S.plan.periods.find(x => x.id === pid) || {}, c = (plW()[wd] || {})[pid];
   const head = `<div class="plih"><h3>${WD[wd]}, ${esc(p.from || '')}–${esc(p.to || '')}</h3><button class="ib show" type="button" data-a="desel" aria-label="Auswahl aufheben">${ic('x')}</button></div>`;
   if (!c || !c.s || !c.s.length) {
     plInspEl.innerHTML = head + `<p class="hint small">Freie Lektion. Fach antippen oder aus der Liste oben hineinziehen.</p><div class="popg">${S.plan.subjects.map(x => { const k = okColor(x.c); return `<button type="button" data-ns="${esc(x.n)}" style="--sc:${k};--fc:${onColor(k)}">${esc(x.n)}</button>`; }).join('')}</div>`;
@@ -1598,6 +1672,7 @@ function plInsp() {
   plInspEl.innerHTML = head + `
     <label class="fl">Fach<select class="in" data-k="s0">${opts(c.s[0])}</select></label>
     <label class="fl">Halbklasse: zweites Fach<select class="in" data-k="s1">${opts(c.s[1] || '', true)}</select></label>
+    ${plWk ? `<label class="fl">Was machen wir? <b>Erscheint an diesem Tag auf der Tafel</b><input class="in" type="text" data-k="x" value="${esc(plTxt(wd, pid))}" maxlength="120" placeholder="z. B. Brüche, Buch Seite 24" autocomplete="off"></label>` : ''}
     <div class="fl"><span>Lehrperson${tt ? ' <b class="bd ttb">Team-Teaching</b>' : ''}</span><div class="cks">${S.plan.teachers.map(t => `<button type="button" class="ck${(c.t || []).includes(t.id) ? ' on' : ''}" data-t="${esc(t.id)}"><span class="dot" style="--c:${okColor(t.c)}"></span>${esc(t.n)}</button>`).join('')}</div><span class="hint small">Zwei oder mehr wählen für Team-Teaching.</span></div>
     ${isSport(c) || c.h ? `<div class="fl"><span>Halle</span><div class="cks">${S.plan.halls.map(h => `<button type="button" class="ck nd${c.h === h ? ' on' : ''}" data-h="${esc(h)}">${esc(h)}</button>`).join('')}<button type="button" class="ck nd" data-a="add" data-w="halls">+ Halle</button></div></div>` : ''}
     <div class="fl"><span>Hinweise</span><div class="cks">${S.plan.tags.map(g => `<button type="button" class="ck nd${(c.g || []).includes(g) ? ' on' : ''}" data-g="${esc(g)}">${esc(g)}</button>`).join('')}<button type="button" class="ck nd" data-a="add" data-w="tags">+ Hinweis</button></div></div>
@@ -1607,7 +1682,7 @@ function plInsp() {
 }
 function plDone() { save(); plDraw(); plPalette(); plInsp(); }
 function plApply(src, to, add) {
-  const W = S.plan.week, row = W[to.wd] = W[to.wd] || {}, cur = row[to.pid];
+  const W = plW(), row = W[to.wd] = W[to.wd] || {}, cur = row[to.pid];
   if (src.kind === 'teach') {
     if (!cur) { toast('Zuerst ein Fach in dieses Feld ziehen.'); return; }
     plSnap();
@@ -1619,8 +1694,9 @@ function plApply(src, to, add) {
     if (src.wd === to.wd && src.pid === to.pid) return;
     const from = W[src.wd] = W[src.wd] || {}, a = from[src.pid]; if (!a) return;
     plSnap();
-    if (add) row[to.pid] = JSON.parse(JSON.stringify(a));
-    else { if (cur) from[src.pid] = cur; else delete from[src.pid]; row[to.pid] = a; }
+    const ta = plTxt(src.wd, src.pid), tb = plTxt(to.wd, to.pid);
+    if (add) { row[to.pid] = JSON.parse(JSON.stringify(a)); plTxtSet(to.wd, to.pid, ta); }
+    else { if (cur) from[src.pid] = cur; else delete from[src.pid]; row[to.pid] = a; plTxtSet(src.wd, src.pid, cur ? tb : ''); plTxtSet(to.wd, to.pid, ta); }
   }
   plSel = { wd: to.wd, pid: to.pid }; plDone();
 }
@@ -1659,7 +1735,7 @@ function plUp(e) {
   if (!d.tgt) return;
   if (d.tgt.id === 'plTrash') {
     if (d.src.kind !== 'lesson') return;
-    plSnap(); delete S.plan.week[d.src.wd][d.src.pid];
+    plSnap(); delete plW()[d.src.wd][d.src.pid]; plTxtSet(d.src.wd, d.src.pid, '');
     if (plSel && plSel.wd === d.src.wd && plSel.pid === d.src.pid) plSel = null;
     plDone(); toast('Lektion entfernt.', 'Rückgängig', plUndoDo); return;
   }
@@ -1677,7 +1753,7 @@ plGrid.addEventListener('click', e => {
   const cell = e.target.closest('.pc2.free'); if (!cell) return;
   plSel = { wd: +cell.dataset.wd, pid: cell.dataset.p }; plDraw(); plInsp();
 });
-const plCell = () => plSel && (S.plan.week[plSel.wd] || {})[plSel.pid];
+const plCell = () => plSel && (plW()[plSel.wd] || {})[plSel.pid];
 plInspEl.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.a === 'desel') { plSel = null; plDraw(); plInsp(); return; }
@@ -1688,7 +1764,7 @@ plInspEl.addEventListener('click', e => {
     inp.className = 'in plnew'; inp.placeholder = w === 'halls' ? 'Name der Halle' : 'z. B. Therapie'; inp.maxLength = 16; inp.dataset.w = w;
     b.replaceWith(inp); inp.focus(); return;
   }
-  if (b.dataset.a === 'del') { plSnap(); delete S.plan.week[plSel.wd][plSel.pid]; plDone(); toast('Lektion entfernt.', 'Rückgängig', plUndoDo); return; }
+  if (b.dataset.a === 'del') { plSnap(); delete plW()[plSel.wd][plSel.pid]; plTxtSet(plSel.wd, plSel.pid, ''); plDone(); toast('Lektion entfernt.', 'Rückgängig', plUndoDo); return; }
   plSnap();
   if (b.dataset.t) { const t = new Set(c.t || []); t.has(b.dataset.t) ? t.delete(b.dataset.t) : t.add(b.dataset.t); c.t = [...t]; if (!c.t.length) delete c.t; }
   if (b.dataset.h) { if (c.h === b.dataset.h) delete c.h; else c.h = b.dataset.h; }
@@ -1711,10 +1787,11 @@ plInspEl.addEventListener('change', e => {
   c.s = [s0, s1 && s1 !== s0 ? s1 : ''].filter(Boolean);
   plDone();
 });
-plInspEl.addEventListener('focusin', e => { if (e.target.matches('[data-k=n],[data-k=z]')) plSnapText = false; });
+plInspEl.addEventListener('focusin', e => { if (e.target.matches('[data-k=n],[data-k=z],[data-k=x]')) plSnapText = false; });
 plInspEl.addEventListener('input', e => {
-  const k = e.target.dataset.k, c = plCell(); if (!c || (k !== 'n' && k !== 'z')) return;
+  const k = e.target.dataset.k, c = plCell(); if (!c || (k !== 'n' && k !== 'z' && k !== 'x')) return;
   if (!plSnapText) { plSnap(); plSnapText = true; }
+  if (k === 'x') { plTxtSet(plSel.wd, plSel.pid, e.target.value); save(); plDraw(); return; }
   const v = k === 'z' ? e.target.value.trim().slice(0, 12) : e.target.value;
   if (v.trim()) c[k] = v; else delete c[k];
   save(); plDraw();
@@ -1722,6 +1799,228 @@ plInspEl.addEventListener('input', e => {
 $('#plUndo').onclick = plUndoDo;
 $('#plDone').onclick = closePlanner;
 $('#plTimes').onclick = () => openPlan();
+/* Wochen: Grundplan und geplante Wochen */
+$('#plWeeks').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'plAddW') { openAddWeek(); return; }
+  const k = b.dataset.w || null; if (k === plWk) return;
+  plWk = k; plSel = null; plRefresh();
+});
+$('#plWh').addEventListener('focusin', e => { if (e.target.dataset.k === 'wn') plSnapText = false; });
+$('#plWh').addEventListener('input', e => {
+  if (e.target.dataset.k !== 'wn' || !plWk) return;
+  if (!plSnapText) { plSnap(); plSnapText = true; }
+  const v = e.target.value.trim(), w = S.plan.weeks[plWk];
+  if (v) w.n = e.target.value.slice(0, 80); else delete w.n;
+  save(); const t = $('.pwt.on', $('#plWeeks')); if (t) t.title = w.n || '';
+});
+$('#plWh').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.k === 'wn') e.target.blur(); });
+$('#plWh').addEventListener('click', e => {
+  const b = e.target.closest('[data-a=wdel]'); if (!b || !plWk) return;
+  const k = plWk;
+  plSnap(); delete S.plan.weeks[k]; plWk = null; plSel = null; save(); rerender(['plan']); plRefresh();
+  toast(`KW ${kwOf(k2d(k))} entfernt.`, 'Rückgängig', () => { plUndoDo(); if (S.plan.weeks[k]) { plWk = k; plRefresh(); } rerender(['plan']); });
+});
+/* Woche hinzufügen: Woche wählen, dann mit Grundplan, Kopie oder leer beginnen */
+const dW = $('#dlgW');
+let addW = null;
+function openAddWeek() {
+  const ks = Object.keys(S.plan.weeks).sort(), now = monOf(today0());
+  const after = ks.length ? addD(k2d(ks[ks.length - 1]), 7) : now;
+  addW = { m: after < now ? now : after, from: 'tpl' };
+  fillAddWeek(); dW.showModal();
+}
+function fillAddWeek() {
+  const k = dkey(addW.m), has = !!S.plan.weeks[k], ks = Object.keys(S.plan.weeks).sort();
+  /* Kopie: die gerade gewählte Woche oder die letzte geplante Woche vor der neuen */
+  const src = plWk && plWk !== k ? plWk : ks.filter(x => x < k).pop() || ks.filter(x => x !== k)[0];
+  if (addW.from !== 'tpl' && addW.from !== 'none' && addW.from !== src) addW.from = src || 'tpl';
+  $('#wLbl').innerHTML = `<b>KW ${kwOf(addW.m)}</b><span>${esc(wkRange(addW.m, true))}</span>`;
+  $('#wState').textContent = has ? 'Diese Woche ist schon geplant.' : k === dkey(monOf(today0())) ? 'Das ist die aktuelle Woche.' : '';
+  $('#wFrom').innerHTML = `<button type="button" data-f="tpl">Grundplan</button>${src ? `<button type="button" data-f="${src}">Kopie von KW ${kwOf(k2d(src))}</button>` : ''}<button type="button" data-f="none">Leer</button>`;
+  $$('#wFrom button').forEach(b => b.classList.toggle('on', b.dataset.f === addW.from));
+  $('#wFromS').hidden = has;
+  $('#wGo').textContent = has ? 'Zu dieser Woche' : 'Woche hinzufügen';
+}
+dW.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.a === 'prev' || b.dataset.a === 'next') { addW.m = addD(addW.m, b.dataset.a === 'prev' ? -7 : 7); fillAddWeek(); }
+  if (b.dataset.f) { addW.from = b.dataset.f; fillAddWeek(); }
+});
+$('#wGo').onclick = () => {
+  const k = dkey(addW.m);
+  if (!S.plan.weeks[k]) {
+    plSnap();
+    const f = addW.from, base = f === 'tpl' ? S.plan.week : f === 'none' ? {} : (S.plan.weeks[f] || {}).d;
+    const d = JSON.parse(JSON.stringify(base || {}));
+    /* Einzelne Tagesänderungen, die schon auf der Tafel gemacht wurden, in die Woche übernehmen */
+    for (let i = 0; i < 5; i++) {
+      const dd = S.plan.days[dkey(addD(addW.m, i))];
+      if (dd && dd.sub) { const r = d[i + 1] = d[i + 1] || {}; Object.entries(dd.sub).forEach(([pid, c]) => { if (c) r[pid] = c; else delete r[pid]; }); delete dd.sub; }
+    }
+    S.plan.weeks[k] = { d };
+    save(); rerender(['plan']);
+  }
+  plWk = k; plSel = null; dW.close(); plRefresh();
+};
+
+/* ---------- Als PDF exportieren ---------- */
+const dX = $('#dlgX'), PDFK = 'klassenbildschirm.pdf';
+const pdfOpt = () => { try { return Object.assign({ x: true, n: true }, JSON.parse(localStorage.getItem(PDFK) || '{}')); } catch (e) { return { x: true, n: true }; } };
+function fillX() {
+  const ks = Object.keys(S.plan.weeks).sort(), now = dkey(monOf(today0())), o = pdfOpt();
+  let on = ks.filter(k => k >= now); if (!on.length) on = ks;
+  const row = (k, lbl, sub) => `<label class="cb xwr"><input type="checkbox" value="${k}"${(k ? on.includes(k) : !ks.length) ? ' checked' : ''}><span><b>${esc(lbl)}</b>${sub ? ` <span>${esc(sub)}</span>` : ''}</span></label>`;
+  $('#xWeeks').innerHTML = row('', 'Grundplan', 'jede Woche') + ks.map(k => row(k, `KW ${kwOf(k2d(k))}`, wkRange(k2d(k), true) + (S.plan.weeks[k].n ? ' · ' + S.plan.weeks[k].n : ''))).join('');
+  $('#xTopic').checked = o.x; $('#xNote').checked = o.n;
+}
+$('#plPdf').onclick = () => { fillX(); dX.showModal(); };
+dX.addEventListener('click', e => {
+  const b = e.target.closest('[data-xa]'); if (!b) return;
+  $$('#xWeeks input').forEach(i => { i.checked = b.dataset.xa === 'all'; });
+});
+$('#xGo').onclick = async () => {
+  const keys = $$('#xWeeks input:checked').map(i => i.value);
+  if (!keys.length) { toast('Bitte mindestens eine Woche wählen.'); return; }
+  const o = { x: $('#xTopic').checked, n: $('#xNote').checked };
+  localStorage.setItem(PDFK, JSON.stringify(o));
+  const g = $('#xGo'); g.disabled = true; g.textContent = 'PDF wird erstellt …';
+  try {
+    if (!window.jspdf) await loadScript('lib/jspdf/jspdf.umd.min.js');
+    pdfMake(keys, o);
+    dX.close(); toast('PDF ist erstellt.');
+  } catch (err) {
+    console.error(err); toast('Die PDF konnte nicht erstellt werden. Bitte Seite neu laden und nochmals versuchen.');
+  } finally { g.disabled = false; g.textContent = 'PDF erstellen'; }
+};
+function pdfMake(keys, opt) {
+  const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+  const PW = 297, PH = 210, M = 11, GAP = 1.3, TW = 15, CW = (PW - 2 * M - TW - 5 * GAP) / 5;
+  const ROWS = dayRows(), nL = ROWS.filter(p => !p.brk).length, nB = ROWS.length - nL, BH = 5.2, HH = 8.5;
+  const TOP = M + 16, BOT = PH - M - 7;
+  const LH = Math.min(28, (BOT - TOP - HH - GAP - nB * (BH + GAP) - nL * GAP) / Math.max(1, nL));
+  /* Die PDF-Standardschrift kennt nur westeuropäische Zeichen: Akzente vereinfachen, Emojis weglassen */
+  const OK = /^[\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]+$/;
+  const T = v => [...String(v == null ? '' : v).replace(/\s*\n\s*/g, ' / ').replace(/\s/g, ' ')].map(ch => OK.test(ch) ? ch : ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).filter(ch => OK.test(ch)).join('').replace(/ {2,}/g, ' ').trim();
+  const mix = (hex, a) => hex2rgb(hex).map(v => Math.round(v * a + 255 * (1 - a)));
+  const ink = () => doc.setTextColor(16, 24, 40), grey = () => doc.setTextColor(102, 112, 133);
+  const font = (st, pt) => { doc.setFont('helvetica', st); doc.setFontSize(pt); };
+  const lhOf = pt => pt * .3528 * 1.16;
+  const fit = (s, w) => { if (doc.getTextWidth(s) <= w) return s; while (s && doc.getTextWidth(s + '…') > w) s = s.slice(0, -1); return s.trimEnd() + '…'; };
+  const lines = (s, w, max) => { if (max < 1 || !s) return []; const L = doc.splitTextToSize(s, w); if (L.length > max) { L.length = max; L[max - 1] = fit(L[max - 1] + ' …', w); } return L; };
+  const D = [1, 2, 3, 4, 5], made = new Date(), madeS = `${pad(made.getDate())}.${pad(made.getMonth() + 1)}.${made.getFullYear()}`;
+  const title = T(S.plan.title || 'Stundenplan');
+  function lesson(x, y, w, h, c, topic) {
+    const sj = c.s.map(subj), two = sj.length > 1, tea = (c.t || []).map(teacher).filter(Boolean), other = tea.filter(t => !t.main);
+    const tc = tea.length > 1 ? tea.slice(0, 2).map(t => okColor(t.c)) : other.length ? [okColor(other[0].c)] : [];
+    const R = 1.6;
+    doc.setFillColor(...(tc[0] ? mix(tc[0], .2) : [255, 255, 255])); doc.roundedRect(x, y, w, h, R, R, 'F');
+    if (tc[1]) { doc.setFillColor(...mix(tc[1], .2)); doc.roundedRect(x + w / 2, y, w / 2, h, R, R, 'F'); doc.rect(x + w / 2, y, R, h, 'F'); }
+    doc.setDrawColor(208, 213, 221); doc.setLineWidth(.2); doc.roundedRect(x, y, w, h, R, R, 'S');
+    /* Farbbalken des Fachs, bei Halbklassen zweigeteilt */
+    const bh = (h - 1.8) / (two ? 2 : 1);
+    sj.slice(0, 2).forEach((s, i) => { doc.setFillColor(okColor(s.c)); doc.roundedRect(x + .9, y + .9 + i * bh, 1.3, bh, .5, .5, 'F'); });
+    const tx = x + 3.5, tw = w - 3.5 - 1.6;
+    let cy = y + 1.2;
+    font('bold', 9.5); ink();
+    const nm = fit(T(sj.map(s => two ? s.k || s.n : s.n).join(' | ')), tw), nw = doc.getTextWidth(nm), L1 = lhOf(9.5);
+    doc.text(nm, tx, cy, { baseline: 'top' });
+    let end = cy + L1;
+    /* Etiketten: Lehrpersonen, Team-Teaching, Halle, Zusatz, Hinweise */
+    const bad = [...(tea.length > 1 ? tea : other).map(t => ({ t: t.k || t.n, f: okColor(t.c), c: onColor(okColor(t.c)) })),
+      ...(tea.length > 1 ? [{ t: 'TT', f: '#101828', c: '#ffffff' }] : []),
+      ...(c.h ? [{ t: c.h, f: '#fff1c2', c: '#101828', s: '#e0b400' }] : []),
+      ...(c.z ? [{ t: c.z, f: '#ffffff', c: '#101828', s: '#c4cad4' }] : []),
+      ...(opt.n ? (c.g || []).map(g => ({ t: g, f: '#e8edff', c: '#2f3fae' })) : [])];
+    /* Etiketten stehen rechts neben dem Fach und brechen bei Bedarf um */
+    if (bad.length) {
+      font('bold', 6.8); const bH = 3.2;
+      let bx = tx + nw + 1.8, by = cy + (L1 - bH) / 2 - .35;
+      for (const b of bad) {
+        const t = T(b.t), bw = Math.min(doc.getTextWidth(t) + 1.8, tw);
+        if (bx > tx && bx + bw > tx + tw) { bx = tx; by = Math.max(by + bH, cy + L1) + .6; }
+        if (by + bH > y + h - .8) break;
+        doc.setFillColor(b.f); if (b.s) { doc.setDrawColor(b.s); doc.setLineWidth(.15); }
+        doc.roundedRect(bx, by, bw, bH, .8, .8, b.s ? 'FD' : 'F');
+        doc.setTextColor(b.c); doc.text(fit(t, bw - 1.8), bx + .9, by + bH / 2, { baseline: 'middle' });
+        end = Math.max(end, by + bH); bx += bw + .8;
+      }
+    }
+    cy = end + .5;
+    const room = y + h - .9 - cy, tl = opt.x && topic ? T(topic) : '', nt = opt.n && c.n ? T(c.n) : '';
+    font('normal', 8.3);
+    const lt = lhOf(8.3), ln = lhOf(7.3);
+    /* Das Thema hat Vorrang, die Notiz bekommt den Rest (mindestens eine Zeile, wenn Platz ist) */
+    let nT = Math.min(tl ? doc.splitTextToSize(tl, tw).length : 0, Math.floor(room / lt));
+    if (nt && nT > 1 && room - nT * lt < ln) nT = Math.max(1, Math.floor((room - ln) / lt));
+    const tL = lines(tl, tw, nT);
+    ink(); tL.forEach((s, i) => doc.text(s, tx, cy + i * lt, { baseline: 'top' }));
+    cy += tL.length * lt;
+    if (nt) {
+      font('italic', 7.3); doc.setTextColor(71, 84, 103);
+      lines('Notiz: ' + nt, tw, Math.floor((y + h - .9 - cy) / ln)).forEach((s, i) => doc.text(s, tx, cy + i * ln, { baseline: 'top' }));
+    }
+  }
+  keys.forEach((k, pi) => {
+    if (pi) doc.addPage();
+    const m = k ? k2d(k) : null, W = k ? S.plan.weeks[k].d : S.plan.week;
+    /* Kopf */
+    font('bold', 17); ink();
+    const h1 = k ? `KW ${kwOf(m)}` : 'Grundplan';
+    doc.text(h1, M, M + 6);
+    const hx = M + doc.getTextWidth(h1) + 3.5;
+    font('normal', 11.5); doc.setTextColor(52, 64, 84);
+    doc.text(T(k ? wkRange(m, true) : 'gilt für jede Woche, die nicht extra geplant ist'), hx, M + 6);
+    font('bold', 11.5); ink(); doc.text(fit(title, 90), PW - M, M + 6, { align: 'right' });
+    const wn = k && S.plan.weeks[k].n ? T(S.plan.weeks[k].n) : '';
+    if (wn) { font('normal', 10); ink(); doc.text(fit(wn, PW - 2 * M), M, M + 12); }
+    /* Tage */
+    D.forEach((wd, i) => {
+      const x = M + TW + GAP + i * (CW + GAP);
+      doc.setFillColor(238, 241, 245); doc.roundedRect(x, TOP, CW, HH, 1.6, 1.6, 'F');
+      const dt = k ? addD(m, wd - 1) : null, lbl = WD[wd], sub = dt ? ` ${dt.getDate()}.${dt.getMonth() + 1}.` : '';
+      font('bold', 10); const a = doc.getTextWidth(lbl); font('normal', 10); const b2 = doc.getTextWidth(sub);
+      const sx = x + (CW - a - b2) / 2;
+      font('bold', 10); ink(); doc.text(lbl, sx, TOP + HH / 2, { baseline: 'middle' });
+      if (sub) { font('normal', 10); grey(); doc.text(sub, sx + a, TOP + HH / 2, { baseline: 'middle' }); }
+    });
+    let y = TOP + HH + GAP;
+    ROWS.forEach(p => {
+      if (p.brk) {
+        font('bold', 7.5); grey();
+        const s = `${T(p.brk)}  ${p.from}–${p.to}`;
+        doc.text(s, M + TW + GAP, y + BH / 2, { baseline: 'middle' });
+        doc.setDrawColor(228, 231, 236); doc.setLineWidth(.25);
+        doc.line(M + TW + GAP + doc.getTextWidth(s) + 2.5, y + BH / 2, PW - M, y + BH / 2);
+        y += BH + GAP; return;
+      }
+      font('bold', 9.5); ink(); doc.text(p.from, M, y + 1.4, { baseline: 'top' });
+      font('normal', 8); grey(); doc.text(p.to, M, y + 1.4 + lhOf(9.5), { baseline: 'top' });
+      D.forEach((wd, i) => {
+        const x = M + TW + GAP + i * (CW + GAP), c = (W[wd] || {})[p.id];
+        if (c && c.s && c.s.length) {
+          const dk = k ? dkey(addD(m, wd - 1)) : null;
+          lesson(x, y, CW, LH, c, dk ? ((S.plan.days[dk] || {}).txt || {})[p.id] : '');
+        } else { doc.setFillColor(247, 248, 250); doc.roundedRect(x, y, CW, LH, 1.6, 1.6, 'F'); }
+      });
+      y += LH + GAP;
+    });
+    /* Fuss: Lehrpersonen und Seitenzahl */
+    let lx = M; const ly = PH - M - 1.5;
+    font('bold', 7.5); grey(); doc.text('Lehrpersonen:', lx, ly); lx += doc.getTextWidth('Lehrpersonen:') + 2.5;
+    font('normal', 7.5);
+    S.plan.teachers.forEach(t => {
+      const s = T(`${t.n}${t.k ? ' (' + t.k + ')' : ''}${t.main ? ', Klasse' : ''}`), w2 = doc.getTextWidth(s);
+      if (lx + w2 + 5 > PW - M - 60) return;
+      doc.setFillColor(okColor(t.c)); doc.circle(lx + 1.2, ly - 1, 1.2, 'F'); ink(); doc.text(s, lx + 3.2, ly); lx += w2 + 7;
+    });
+    grey(); doc.text(`TT = Team-Teaching · Erstellt am ${madeS} · Seite ${pi + 1} von ${keys.length}`, PW - M, ly, { align: 'right' });
+  });
+  const kws = keys.filter(Boolean).map(k => kwOf(k2d(k)));
+  const name = `Stundenplan ${title}${kws.length ? ' KW ' + (kws.length > 1 ? kws[0] + '-' + kws[kws.length - 1] : kws[0]) : ' Grundplan'}`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  doc.setProperties({ title: name, creator: 'Klassen-Tafel' });
+  doc.save(name + '.pdf');
+}
 /* Lehrpersonen verwalten */
 const dT = $('#dlgT');
 function fillT() {
@@ -1742,9 +2041,7 @@ $('#tList').addEventListener('click', e => {
   if (S.plan.teachers.length < 2) { toast('Mindestens eine Lehrperson muss bleiben.'); return; }
   const t = S.plan.teachers.splice(+b.closest('.prow').dataset.i, 1)[0];
   if (t.main) S.plan.teachers[0].main = true;
-  const drop = c => { if (c && c.t) { c.t = c.t.filter(x => x !== t.id); if (!c.t.length) delete c.t; } };
-  Object.values(S.plan.week).forEach(w => Object.values(w || {}).forEach(drop));
-  Object.values(S.plan.days).forEach(d => Object.values((d && d.sub) || {}).forEach(drop));
+  cellsOf(S.plan).forEach(c => { if (c.t) { c.t = c.t.filter(x => x !== t.id); if (!c.t.length) delete c.t; } });
   save(); fillT();
 });
 $('#tAdd').onclick = () => {
