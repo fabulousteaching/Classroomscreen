@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap">
-<link rel="stylesheet" href="app.css?v=14">
+<link rel="stylesheet" href="app.css?v=15">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -170,12 +170,12 @@
 <dialog id="dlgW" aria-labelledby="dlgWh">
   <form method="dialog" class="dh"><h2 id="dlgWh">Wochen hinzufügen</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
   <div class="dc">
+    <section class="sec" id="wFromS"><h3>Beginnen mit</h3><div class="seg wrap" id="wFrom"></div><p class="hint small" id="wFromH"></p><p class="hint small">Danach kannst du die Lektionen jeder Woche frei verschieben und zu jeder Lektion das Thema eintragen. Ferientage bleiben leer.</p></section>
     <section class="sec"><h3>Wochen</h3><p class="hint small">Eine oder mehrere Wochen ankreuzen. Ferien sind schon eingetragen, du änderst sie unter „Zeiten, Fächer und Ferien“.</p>
       <div class="frm"><button class="lnk" type="button" data-wa="next">Bis zu den nächsten Ferien</button><button class="lnk" type="button" data-wa="year">Bis zu den Sommerferien</button><button class="lnk" type="button" data-wa="none">Keine</button></div>
       <div id="wList" class="xw wl"></div>
       <button class="lnk" type="button" data-wa="more">Weitere Wochen zeigen</button>
     </section>
-    <section class="sec" id="wFromS"><h3>Beginnen mit</h3><div class="seg" id="wFrom"></div><p class="hint small">Danach kannst du die Lektionen jeder Woche frei verschieben und zu jeder Lektion das Thema eintragen. Ferientage bleiben leer.</p></section>
     <div class="frm end"><button class="btn g" type="button" data-x>Abbrechen</button><button class="btn" type="button" id="wGo">Wochen hinzufügen</button></div>
   </div>
 </dialog>
@@ -220,6 +220,6 @@
 </dialog>
 
 <script src="firebase-config.js"></script>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
