@@ -55,8 +55,8 @@ Hinweise und Notizen zu einzelnen Kindern sind nur in dieser Ansicht sichtbar, n
 Oben im Planer stehen Reiter: **Grundplan** und die einzelnen geplanten Wochen (KW mit Datum).
 
 - **Grundplan**: dein normaler Stundenplan. Er gilt für jede Woche, die du nicht extra planst.
-- **Woche hinzufügen**: Eine oder mehrere Schulwochen ankreuzen (mit Datum, Ferien sind als Trenner eingetragen). „Bis zu den nächsten Ferien“ oder „Bis zu den Sommerferien“ kreuzt alle auf einmal an. Dann festlegen, womit die Wochen beginnen: mit dem Grundplan, als Kopie einer schon geplanten Woche oder leer. Ferientage (z. B. Karfreitag) bleiben leer.
-- **Schulwochen**: Die Reiter heißen „SW 17“ usw. Gezählt wird ab dem Montag nach den Sommerferien, Ferienwochen zählen nicht. Die Ferien stehen unter **Zeiten, Fächer und Ferien** und sind mit dem Ferienplan der Schule Illnau-Effretikon 2026/27 vorausgefüllt.
+- **Woche hinzufügen**: Eine oder mehrere Kalenderwochen ankreuzen (KW mit Datum, Ferien sind als Trenner eingetragen). „Bis zu den nächsten Ferien“ oder „Bis zu den Sommerferien“ kreuzt alle auf einmal an. Dann festlegen, womit die Wochen beginnen: mit dem Grundplan, als Kopie einer schon geplanten Woche oder leer. Ferientage (z. B. Karfreitag) bleiben leer.
+- **Ferien**: Die Ferien stehen unter **Zeiten, Fächer und Ferien** und sind mit dem Ferienplan der Schule Illnau-Effretikon 2026/27 vorausgefüllt.
 - **Thema der Lektion**: In einer geplanten Woche direkt in der Lektion auf „+ Thema“ tippen und schreiben. Das Thema steht im Wochenüberblick und erscheint an diesem Tag auf der Tafel unter „Was machen wir?“.
 - In einer geplanten Woche verschiebst du Lektionen genau wie im Grundplan. Der Grundplan bleibt dabei unverändert.
 - Zu jeder Lektion kannst du **„Was machen wir?“** eintragen. Der Text erscheint an diesem Tag auf der Tafel in der Spalte „Was machen wir?“ und wandert beim Verschieben mit der Lektion mit.
