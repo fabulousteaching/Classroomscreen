@@ -1663,7 +1663,7 @@ function plTabs() {
 function plHead() {
   const h = $('#plWh');
   if (!plWk) {
-    h.innerHTML = `<div class="plwt"><b>Grundplan</b><span>Gilt für jede Woche, die du nicht extra planst.</span></div>`;
+    h.innerHTML = `<div class="plwt"><b>Grundplan</b><span>Gilt für jede Woche, die du nicht extra planst.</span></div><span class="sp"></span><button class="btn g" type="button" data-a="std">${ic('grid')}Standard-Stundenplan laden</button>`;
     return;
   }
   const m = k2d(plWk), w = S.plan.weeks[plWk], now = plWk === dkey(monOf(today0()));
@@ -1932,7 +1932,20 @@ $('#plWh').addEventListener('input', e => {
   save(); const t = $('.pwt.on', $('#plWeeks')); if (t) t.title = w.n || '';
 });
 $('#plWh').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.k === 'wn') e.target.blur(); });
+/* Grundplan auf den Stundenplan vom Anfang (5. Klasse) zurücksetzen, mit Rückgängig */
+function plStd() {
+  const P = S.plan, D = PLAN0();
+  plSnap();
+  const per = JSON.stringify(P.periods), sub = JSON.stringify(P.subjects);
+  D.periods.forEach(x => { if (!P.periods.some(y => y.id === x.id)) P.periods.push(x); });
+  P.periods.sort((a, b) => mins(a.from) - mins(b.from));
+  D.subjects.forEach(x => { if (!P.subjects.some(y => y.n === x.n)) P.subjects.push(x); });
+  P.week = D.week;
+  save(); rerender(['plan']); plSel = null; plRefresh();
+  toast('Standard-Stundenplan geladen.', 'Rückgängig', () => { P.periods = JSON.parse(per); P.subjects = JSON.parse(sub); plUndoDo(); rerender(['plan']); });
+}
 $('#plWh').addEventListener('click', e => {
+  if (e.target.closest('[data-a=std]')) { plStd(); return; }
   const b = e.target.closest('[data-a=wdel]'); if (!b || !plWk) return;
   const k = plWk;
   plSnap(); delete S.plan.weeks[k]; plWk = null; plSel = null; save(); rerender(['plan']); plRefresh();
@@ -1940,9 +1953,9 @@ $('#plWh').addEventListener('click', e => {
 });
 /* Wochen hinzufügen: Wochen ankreuzen, dann mit Grundplan, Kopie oder leer beginnen */
 const dW = $('#dlgW');
-let addW = null;
+let addW = null, addFrom = 'tpl';
 function openAddWeek() {
-  addW = { sel: new Set(), from: 'tpl', n: 0 };
+  addW = { sel: new Set(), from: addFrom, n: 0 };
   const now = monOf(today0()), ks = Object.keys(S.plan.weeks).sort();
   /* Vorschlag: die erste noch nicht geplante Schulwoche ab heute (keine Ferienwoche) */
   for (let m = now, i = 0; i < 60; i++, m = addD(m, 7)) if (!freeWeek(m) && !S.plan.weeks[dkey(m)]) { addW.sel.add(dkey(m)); break; }
@@ -1958,9 +1971,8 @@ function addWeeks() {
 }
 function fillAddWeek() {
   const ks = Object.keys(S.plan.weeks).sort(), sel = [...addW.sel].sort();
-  /* Kopie: die gerade gewählte Woche oder die letzte geplante Woche vor der ersten neuen */
-  const src = plWk && !addW.sel.has(plWk) ? plWk : ks.filter(x => !sel.length || x < sel[0]).pop() || ks[0];
-  if (addW.from !== 'tpl' && addW.from !== 'none' && addW.from !== src) addW.from = src || 'tpl';
+  /* Vorherige Woche: die letzte geplante Woche vor der ersten neuen */
+  const src = sel.length ? ks.filter(x => x < sel[0]).pop() : ks[ks.length - 1];
   const now = dkey(monOf(today0()));
   let last = null;
   $('#wList').innerHTML = addWeeks().map(m => {
@@ -1973,7 +1985,10 @@ function fillAddWeek() {
     const has = !!S.plan.weeks[k], free = [...new Set(hw.filter(Boolean).map(x => x.n))];
     return `<label class="cb xwr${has ? ' dis' : ''}"><input type="checkbox" value="${k}"${has || addW.sel.has(k) ? ' checked' : ''}${has ? ' disabled' : ''}><span><b>KW ${kwOf(m)}</b> <span>${esc(wkRange(m, true))}${k === now ? ' · diese Woche' : ''}${free.length ? ' · ' + esc(free.join(', ')) + ' frei' : ''}</span></span>${has ? `<button type="button" class="lnk" data-go="${k}">geplant, öffnen</button>` : ''}</label>`;
   }).join('');
-  $('#wFrom').innerHTML = `<button type="button" data-f="tpl">Grundplan</button>${src ? `<button type="button" data-f="${src}">Kopie von ${esc(wkName(k2d(src)))}</button>` : ''}<button type="button" data-f="none">Leer</button>`;
+  $('#wFrom').innerHTML = `<button type="button" data-f="tpl">Grundplan einfügen</button><button type="button" data-f="prev">Vorherige Woche duplizieren</button><button type="button" data-f="none">Leer</button>`;
+  $('#wFromH').textContent = addW.from === 'prev'
+    ? (src ? `Jede neue Woche wird eine Kopie der Woche davor, die erste eine Kopie von ${wkName(k2d(src))} (ohne Themen). Ferientage werden mit dem Grundplan aufgefüllt.` : 'Vor dieser Woche ist noch keine Woche geplant. Die erste Woche bekommt den Grundplan, jede weitere wird eine Kopie der Woche davor.')
+    : addW.from === 'tpl' ? 'Jede neue Woche beginnt mit dem Grundplan.' : 'Die Wochen beginnen ohne Lektionen.';
   $$('#wFrom button').forEach(b => b.classList.toggle('on', b.dataset.f === addW.from));
   const n = addW.sel.size;
   $('#wGo').textContent = n === 1 ? 'Woche hinzufügen' : n ? `${n} Wochen hinzufügen` : 'Wochen hinzufügen';
@@ -2007,9 +2022,14 @@ dW.addEventListener('click', e => {
 $('#wGo').onclick = () => {
   const ks = [...addW.sel].filter(k => !S.plan.weeks[k]).sort(); if (!ks.length) return;
   plSnap();
-  const f = addW.from, base = f === 'tpl' ? S.plan.week : f === 'none' ? {} : (S.plan.weeks[f] || {}).d;
+  const f = addFrom = addW.from;
   ks.forEach(k => {
+    /* Vorherige Woche: die letzte geplante Woche davor (auch eine gerade eben hinzugefügte) */
+    const pk = f === 'prev' && Object.keys(S.plan.weeks).filter(x => x < k).sort().pop();
+    const base = f === 'none' ? {} : pk ? S.plan.weeks[pk].d : S.plan.week;
     const m = k2d(k), d = JSON.parse(JSON.stringify(base || {})), hw = holWeek(m);
+    /* Tage, die in der kopierten Woche Ferien waren, kommen aus dem Grundplan */
+    if (pk) holWeek(k2d(pk)).forEach((h, i) => { if (h) { if (S.plan.week[i + 1]) d[i + 1] = JSON.parse(JSON.stringify(S.plan.week[i + 1])); else delete d[i + 1]; } });
     for (let i = 0; i < 5; i++) {
       /* Ferientage bleiben leer */
       if (hw[i]) { delete d[i + 1]; continue; }
