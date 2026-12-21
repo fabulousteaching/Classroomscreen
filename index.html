@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=10">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -120,6 +120,12 @@
       <div id="pSub" class="plist"></div>
       <div class="frm"><button class="btn g" type="button" id="pAddS">Fach hinzufügen</button></div>
     </section>
+    <section class="sec">
+      <h3>Ferien und freie Tage</h3>
+      <p class="hint small">Daraus werden die Schulwochen gezählt: Das Schuljahr beginnt am Montag nach den Sommerferien. Vorausgefüllt mit dem Ferienplan der Schule Illnau-Effretikon 2026/27, bitte prüfen.</p>
+      <div id="pHol" class="plist"></div>
+      <div class="frm"><button class="btn g" type="button" id="pAddH">Ferien hinzufügen</button></div>
+    </section>
     <div class="frm end"><button class="btn" type="button" data-x>Fertig</button></div>
   </div>
 </dialog>
@@ -129,7 +135,7 @@
     <div><h2 id="plh">Stundenplan planen</h2><p class="hint small" id="plSub"></p></div>
     <div class="frm">
       <button class="btn g" id="plUndo" type="button" disabled>Rückgängig</button>
-      <button class="btn g" id="plTimes" type="button">Zeiten und Fächer</button>
+      <button class="btn g" id="plTimes" type="button">Zeiten, Fächer und Ferien</button>
       <button class="btn g" id="plPdf" type="button">Als PDF exportieren</button>
       <button class="btn" id="plDone" type="button">Fertig</button>
     </div>
@@ -160,12 +166,15 @@
 </dialog>
 
 <dialog id="dlgW" aria-labelledby="dlgWh">
-  <form method="dialog" class="dh"><h2 id="dlgWh">Woche hinzufügen</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
+  <form method="dialog" class="dh"><h2 id="dlgWh">Wochen hinzufügen</h2><button class="ib show" aria-label="Schließen" data-x></button></form>
   <div class="dc">
-    <div class="wpick"><button class="btn g sq" type="button" data-a="prev" aria-label="Eine Woche früher">‹</button><div class="wlbl" id="wLbl" aria-live="polite"></div><button class="btn g sq" type="button" data-a="next" aria-label="Eine Woche später">›</button></div>
-    <p class="hint small wst" id="wState"></p>
-    <section class="sec" id="wFromS"><h3>Beginnen mit</h3><div class="seg" id="wFrom"></div><p class="hint small">Danach kannst du die Lektionen dieser Woche frei verschieben und zu jeder Lektion eintragen, was ihr macht.</p></section>
-    <div class="frm end"><button class="btn g" type="button" data-x>Abbrechen</button><button class="btn" type="button" id="wGo">Woche hinzufügen</button></div>
+    <section class="sec"><h3>Schulwochen</h3><p class="hint small">Eine oder mehrere Wochen ankreuzen. Ferien sind schon eingetragen, du änderst sie unter „Zeiten, Fächer und Ferien“.</p>
+      <div class="frm"><button class="lnk" type="button" data-wa="next">Bis zu den nächsten Ferien</button><button class="lnk" type="button" data-wa="year">Bis zu den Sommerferien</button><button class="lnk" type="button" data-wa="none">Keine</button></div>
+      <div id="wList" class="xw wl"></div>
+      <button class="lnk" type="button" data-wa="more">Weitere Wochen zeigen</button>
+    </section>
+    <section class="sec" id="wFromS"><h3>Beginnen mit</h3><div class="seg" id="wFrom"></div><p class="hint small">Danach kannst du die Lektionen jeder Woche frei verschieben und zu jeder Lektion das Thema eintragen. Ferientage bleiben leer.</p></section>
+    <div class="frm end"><button class="btn g" type="button" data-x>Abbrechen</button><button class="btn" type="button" id="wGo">Wochen hinzufügen</button></div>
   </div>
 </dialog>
 
@@ -204,6 +213,6 @@
 </dialog>
 
 <script src="firebase-config.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
