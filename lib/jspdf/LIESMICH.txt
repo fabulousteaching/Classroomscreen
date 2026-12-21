@@ -1,0 +1,3 @@
+jsPDF 4.2.1 (dist/jspdf.umd.min.js), unverändert aus dem npm-Paket "jspdf".
+Lizenz: MIT, siehe LICENSE.txt
+Wird nur geladen, wenn im Stundenplan-Planer eine PDF erstellt wird.

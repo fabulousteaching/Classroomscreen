@@ -49,6 +49,23 @@ Eine eigene Vollbild-Ansicht für dich, mit dem Wochenplan Montag bis Freitag in
 
 Hinweise und Notizen zu einzelnen Kindern sind nur in dieser Ansicht sichtbar, nicht auf der projizierten Tafel. Dort erscheinen Fach, Halle und ein Farbrand für andere Lehrpersonen.
 
+#### Mehrere Wochen planen
+
+Oben im Planer stehen Reiter: **Grundplan** und die einzelnen geplanten Wochen (KW mit Datum).
+
+- **Grundplan**: dein normaler Stundenplan. Er gilt für jede Woche, die du nicht extra planst.
+- **Woche hinzufügen**: Mit den Pfeilen die Kalenderwoche wählen (zum Beispiel nach den Ferien) und festlegen, womit sie beginnt: mit dem Grundplan, als Kopie einer schon geplanten Woche oder leer.
+- In einer geplanten Woche verschiebst du Lektionen genau wie im Grundplan. Der Grundplan bleibt dabei unverändert.
+- Zu jeder Lektion kannst du **„Was machen wir?“** eintragen. Der Text erscheint an diesem Tag auf der Tafel in der Spalte „Was machen wir?“ und wandert beim Verschieben mit der Lektion mit.
+- Jede Woche hat eine **Notiz zur Woche** (z. B. Projektwoche) und lässt sich mit **Woche entfernen** löschen (rückgängig machbar).
+- Die Tafel zeigt in einer geplanten Woche genau diesen Plan, auch in der Wochenansicht (dann mit Datum). Änderst du auf der Tafel ein Fach „nur für heute“, landet das in der geplanten Woche.
+
+Geplante Wochen bleiben gut ein Jahr gespeichert, danach werden sie automatisch gelöscht.
+
+#### Als PDF exportieren
+
+**Als PDF exportieren** oben im Planer: Wochen ankreuzen (auch der Grundplan geht) und wählen, ob „Was machen wir?“ sowie Notizen und Hinweise mitkommen. Jede Woche wird eine Seite A4 quer, mit Datum, Lehrpersonen-Farben, Hallen und Team-Teaching. Die PDF wird direkt heruntergeladen. Notizen können Namen von Kindern enthalten, also nur weitergeben, wenn das in Ordnung ist.
+
 ## Meine To-dos (nur für dich)
 
 Eine eigene Liste für die Lehrperson, getrennt von den Aufgaben der Klasse. Sie liegt nicht auf der Tafel, sondern in einer Seitenleiste:
@@ -118,3 +135,4 @@ Datenschutz: Mit dem Login liegen auch die Klassenlisten (Vornamen) in deinem Fi
 - `firestore.rules`: Zugriffsregeln für die Firestore-Datenbank
 - `lib/qrcode.js`: QR-Code-Erzeugung (MIT-Lizenz, Kazuhiko Arase)
 - `lib/firebase/`: Firebase-SDK für den Login (Apache-2.0-Lizenz), wird nur geladen, wenn der Login eingerichtet ist
+- `lib/jspdf/`: jsPDF für den PDF-Export des Stundenplans (MIT-Lizenz), wird nur beim Erstellen einer PDF geladen
