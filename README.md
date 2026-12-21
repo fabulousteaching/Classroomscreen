@@ -74,8 +74,8 @@ Geplante Wochen bleiben gut ein Jahr gespeichert, danach werden sie automatisch 
 
 **Teilen** oben im Planer, dann **Link erstellen**. Wer den Link öffnet, landet direkt in diesem Planer und kann ihn sehen und bearbeiten, ohne Konto. Änderungen erscheinen bei allen nach wenigen Sekunden.
 
-- Geteilt werden Grundplan, geplante Wochen, „Was machen wir?“, Zeiten, Fächer und Lehrpersonen.
-- **Hinweise** (Logo, DaZ, IF …) und **Notizen** an Lektionen werden nicht geteilt. Sie bleiben nur bei dir, am selben Platz im Plan.
+- Geteilt werden Grundplan, geplante Wochen, „Was machen wir?“, **Hinweise** (Logo, DaZ, IF …), Zeiten, Fächer und Lehrpersonen.
+- **Notizen** an Lektionen werden nicht geteilt. Sie bleiben nur bei dir, am selben Platz im Plan.
 - Wer den Link von dir bekommt, arbeitet als Gast: Auf seiner eigenen Tafel wird nichts gespeichert oder verändert. „Zur eigenen Tafel“ führt zurück.
 - Wer den Link hat, kann alles ändern. Gib ihn nur an Personen weiter, denen du das zutraust. Ändern zwei Personen im selben Moment, gilt die letzte Änderung.
 - **Teilen beenden** im selben Fenster löscht den geteilten Plan auf dem Server. Der Link funktioniert dann nicht mehr, dein Plan bleibt.

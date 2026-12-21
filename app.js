@@ -1755,8 +1755,8 @@ function plInsp() {
     <label class="fl">Halbklasse: zweites Fach<select class="in" data-k="s1">${opts(c.s[1] || '', true)}</select></label>
     <div class="fl"><span>Lehrperson${tt ? ' <b class="bd ttb">Team-Teaching</b>' : ''}</span><div class="cks">${S.plan.teachers.map(t => `<button type="button" class="ck${(c.t || []).includes(t.id) ? ' on' : ''}" data-t="${esc(t.id)}"><span class="dot" style="--c:${okColor(t.c)}"></span>${esc(t.n)}</button>`).join('')}</div><span class="hint small">Zwei oder mehr wählen für Team-Teaching.</span></div>
     ${isSport(c) || c.h ? `<div class="fl"><span>Halle</span><div class="cks">${S.plan.halls.map(h => `<button type="button" class="ck nd${c.h === h ? ' on' : ''}" data-h="${esc(h)}">${esc(h)}</button>`).join('')}<button type="button" class="ck nd" data-a="add" data-w="halls">+ Halle</button></div></div>` : ''}
-    ${GUEST ? '' : `<div class="fl"><span>Hinweise${shId ? ' <b>Nur für dich, wird nicht geteilt</b>' : ''}</span><div class="cks">${S.plan.tags.map(g => `<button type="button" class="ck nd${(c.g || []).includes(g) ? ' on' : ''}" data-g="${esc(g)}">${esc(g)}</button>`).join('')}<button type="button" class="ck nd" data-a="add" data-w="tags">+ Hinweis</button></div></div>
-    <label class="fl">Notiz <b>${shId ? 'Nur für dich, wird nicht geteilt' : 'Nur hier sichtbar, nicht auf der Tafel'}</b><textarea class="in ta" rows="3" data-k="n" placeholder="z. B. Mia ab 14 Uhr in der Logopädie">${esc(c.n || '')}</textarea></label>`}
+    <div class="fl"><span>Hinweise${shId ? ' <b>Wird mit dem Link geteilt</b>' : ''}</span><div class="cks">${S.plan.tags.map(g => `<button type="button" class="ck nd${(c.g || []).includes(g) ? ' on' : ''}" data-g="${esc(g)}">${esc(g)}</button>`).join('')}<button type="button" class="ck nd" data-a="add" data-w="tags">+ Hinweis</button></div></div>
+    ${GUEST ? '' : `<label class="fl">Notiz <b>${shId ? 'Nur für dich, wird nicht geteilt' : 'Nur hier sichtbar, nicht auf der Tafel'}</b><textarea class="in ta" rows="3" data-k="n" placeholder="z. B. Mia ab 14 Uhr in der Logopädie">${esc(c.n || '')}</textarea></label>`}
     <label class="fl">Zusatz auf der Tafel<input class="in" type="text" data-k="z" value="${esc(c.z || '')}" maxlength="12" placeholder="z. B. Raum 12" autocomplete="off"></label>
     <div class="frm"><button class="btn g warn" type="button" data-a="del">Lektion entfernen</button></div>`;
 }
@@ -2427,9 +2427,9 @@ accEl.addEventListener('click', e => {
 $('#bAcc').onclick = () => { accountUI(); dA.showModal(); };
 
 /* ---------- Planer teilen: Link für alle, ohne Login (Firestore "planer/{id}") ---------- */
-/* Geteilt werden Grundplan, Wochen, Tage mit „Was machen wir?“, Zeiten, Fächer und Lehrpersonen.
-   Hinweise (g) und Notizen (n) an Lektionen bleiben nur bei der Person, die geteilt hat. */
-const dS = $('#dlgS'), shBody = $('#shBody'), PRIV = ['g', 'n'];
+/* Geteilt werden Grundplan, Wochen, Tage mit „Was machen wir?“, Hinweise (Logo, IF …), Zeiten, Fächer und Lehrpersonen.
+   Notizen (n) an Lektionen bleiben nur bei der Person, die geteilt hat. */
+const dS = $('#dlgS'), shBody = $('#shBody'), PRIV = ['n'];
 let shUnsub = null, shLast = '', shPending = null, shRT = 0, shSt = { s: '' }, shGone = false, shReady = false;
 const shRef = id => fb.db.collection('planer').doc(id);
 const shLink = id => location.origin + location.pathname + '#planer=' + id;
@@ -2446,7 +2446,8 @@ function cellSlots(p, f) {
   Object.entries(p.days || {}).forEach(([k, d]) => each(`d${k}/`, d && d.sub));
 }
 function shOut(p) {
-  const o = JSON.parse(JSON.stringify(p)); delete o.share;
+  /* sv: Format des geteilten Plans. Ab 2 sind die Hinweise dabei. */
+  const o = JSON.parse(JSON.stringify(p)); delete o.share; o.sv = 2;
   cellSlots(o, (k, c) => PRIV.forEach(x => { delete c[x]; }));
   return JSON.stringify(o);
 }
@@ -2484,11 +2485,13 @@ function shIn(str) {
   let np; try { np = JSON.parse(str); } catch (e) { return false; }
   if (!np || !Array.isArray(np.periods) || !Array.isArray(np.subjects)) return false;
   if (!GUEST) {
-    const keep = {};
-    cellSlots(S.plan, (k, c) => { const v = {}; PRIV.forEach(x => { if (c[x] !== undefined) v[x] = c[x]; }); if (Object.keys(v).length) keep[k] = v; });
+    /* Ältere geteilte Pläne hatten noch keine Hinweise: dann die eigenen behalten */
+    const keep = {}, own = np.sv >= 2 ? PRIV : ['g', ...PRIV];
+    cellSlots(S.plan, (k, c) => { const v = {}; own.forEach(x => { if (c[x] !== undefined) v[x] = c[x]; }); if (Object.keys(v).length) keep[k] = v; });
     cellSlots(np, (k, c) => { if (keep[k]) Object.assign(c, keep[k]); });
     np.share = shId;
   }
+  delete np.sv;
   const P = planFix(np);
   Object.keys(S.plan).forEach(k => { delete S.plan[k]; });
   Object.assign(S.plan, P);
@@ -2567,15 +2570,15 @@ async function shStop(already) {
 }
 function shDlg() {
   if (!shId) {
-    shBody.innerHTML = `<p class="hint">Mit einem Link können andere diesen Planer sehen und bearbeiten: Grundplan, geplante Wochen, Lehrpersonen und „Was machen wir?“. Änderungen erscheinen bei allen nach wenigen Sekunden.</p>
-      <p class="msg">Hinweise (Logo, DaZ, IF …) und Notizen an Lektionen werden nicht geteilt. Sie bleiben nur bei dir.</p>
+    shBody.innerHTML = `<p class="hint">Mit einem Link können andere diesen Planer sehen und bearbeiten: Grundplan, geplante Wochen, Lehrpersonen, Hinweise wie Logo oder IF und „Was machen wir?“. Änderungen erscheinen bei allen nach wenigen Sekunden.</p>
+      <p class="msg">Notizen an Lektionen werden nicht geteilt. Sie bleiben nur bei dir.</p>
       <p class="hint small">Wer den Link hat, braucht kein Konto und kann alles ändern. Gib ihn nur Personen weiter, denen du das zutraust.</p>
       ${shSt.s === 'err' ? `<p class="msg err">${esc(shSt.msg)}</p>` : ''}
       <div class="frm end"><button class="btn" type="button" data-a="make">${ic('link')}Link erstellen</button></div>`;
     return;
   }
   shBody.innerHTML = `${GUEST ? '<p class="hint">Du bearbeitest einen geteilten Planer. Deine Änderungen sehen alle, die den Link haben. Auf deiner eigenen Tafel wird nichts verändert.</p>'
-      : '<p class="hint">Alle mit diesem Link sehen und bearbeiten den Planer. Hinweise und Notizen an Lektionen bleiben nur bei dir.</p>'}
+      : '<p class="hint">Alle mit diesem Link sehen und bearbeiten den Planer, auch die Hinweise wie Logo oder IF. Notizen an Lektionen bleiben nur bei dir.</p>'}
     <label class="fl">Link<input class="in" type="text" id="shUrl" readonly value="${esc(shLink(shId))}"></label>
     ${shSt.s === 'err' || shGone ? `<p class="msg err">${esc(shGone ? 'Dieser Link ist ungültig oder das Teilen wurde beendet.' : shSt.msg)}</p>` : ''}
     <div class="frm ${GUEST ? 'end' : 'sb'}">${GUEST ? '' : '<button class="btn g warn" type="button" data-a="stop">Teilen beenden</button>'}<button class="btn" type="button" data-a="copy">Link kopieren</button></div>
